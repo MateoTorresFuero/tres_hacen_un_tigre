@@ -1,0 +1,179 @@
+import pygame
+import random
+
+import ui
+from config import (
+    ALTO, ANCHO, COLOR_PROFE_ACT, COLOR_TINTA, COLOR_VERDE, FPS,
+)
+from entidades.profesores.base import ProfesorBase
+from escenarios import ESCENARIO_PABELLON_CENTRAL
+
+
+PALABRAS_ACTIVIDAD = (
+    "IMPRESORA",
+    "MONOGRAFIA",
+    "CARATULA",
+    "EXPOSICION",
+    "BIBLIOGRAFIA",
+    "FOLLETO",
+)
+DURACION_MINIJUEGO = int(4.5 * FPS)
+
+
+class ProfesorActividad(ProfesorBase):
+    fase_actualizacion = "antes_camara"
+
+    def __init__(self, piso, min_x, max_x, escenario=None):
+        self.escenario = escenario or ESCENARIO_PABELLON_CENTRAL
+        super().__init__(piso, min_x, max_x)
+        self.x = (min_x + max_x) // 2
+        self.y = self.escenario.obtener_y_piso(self.piso)
+        self.vx = -1.0
+        self.cd_actividad = 0
+        self.en_minijuego = False
+        self.palabra_actual = ""
+        self.indice_letra = 0
+        self.timer_minijuego = 0
+
+    def actualizar(self, contexto):
+        if self.cd_actividad > 0:
+            self.cd_actividad -= 1
+
+        if self.en_minijuego:
+            self.timer_minijuego -= 1
+            if self.timer_minijuego <= 0:
+                self._finalizar_minijuego(contexto, completado=False)
+            return
+
+        jugador = contexto["jugador"]
+        if (
+            contexto.get("minijuego_activo", False)
+            or contexto["apagon_activo"]
+        ):
+            return
+
+        min_x, max_x = self.min_x, self.max_x
+        escenario = contexto["escenario"]
+        puerta = escenario.puerta_bloqueada
+        if (
+            puerta is not None
+            and escenario.hay_bloqueo_entre(
+                self.piso, min_x, max_x, contexto["puerta_abierta"]
+            )
+        ):
+            margen = puerta.get("margen_entidad", 24)
+            if self.x < puerta["x"]:
+                max_x = min(max_x, puerta["x"] - margen)
+            else:
+                min_x = max(min_x, puerta["x"] + margen)
+        siguiente_x = self.x + self.vx
+        if siguiente_x <= min_x:
+            self.x = min_x
+            self.vx = abs(self.vx)
+        elif siguiente_x >= max_x:
+            self.x = max_x
+            self.vx = -abs(self.vx)
+        else:
+            self.x = siguiente_x
+        if (
+            self.cd_actividad == 0
+            and contexto.get("cd_inmunidad_global", 0) == 0
+            and contexto["estado_partida"] == "JUGANDO"
+            and jugador.piso == self.piso
+            and not jugador.en_escalera
+            and not jugador.retenido
+            and jugador.timer_hablando == 0
+            and jugador.timer_abriendo == 0
+            and jugador.timer_actividad == 0
+            and abs(jugador.x - self.x) < 40
+        ):
+            self._iniciar_minijuego(contexto)
+
+    def _iniciar_minijuego(self, contexto):
+        self.en_minijuego = True
+        self.palabra_actual = random.choice(PALABRAS_ACTIVIDAD)
+        self.indice_letra = 0
+        self.timer_minijuego = DURACION_MINIJUEGO
+        partida = contexto["partida"]
+        partida.minijuego_activo = True
+        partida.profesor_minijuego = self
+
+    def manejar_evento(self, evento, contexto=None):
+        if not self.en_minijuego or evento.type != pygame.KEYDOWN:
+            return
+
+        letra = getattr(evento, "unicode", "").upper()
+        if (
+            self.indice_letra < len(self.palabra_actual)
+            and letra == self.palabra_actual[self.indice_letra]
+        ):
+            self.indice_letra += 1
+            if self.indice_letra == len(self.palabra_actual):
+                if contexto is None:
+                    raise RuntimeError("Falta el contexto para finalizar la actividad")
+                self._finalizar_minijuego(contexto, completado=True)
+
+    def _finalizar_minijuego(self, contexto, completado):
+        partida = contexto["partida"]
+        jugador = contexto["jugador"]
+        partida.minijuego_activo = False
+        partida.profesor_minijuego = None
+        partida.cd_inmunidad_global = 90
+        self.en_minijuego = False
+        self.timer_minijuego = 0
+        self.cd_actividad = 6 * FPS
+
+        if completado:
+            jugador.factor_velocidad = 1.30
+            jugador.timer_mod_velocidad = 6 * FPS
+            mensaje = "¡Actividad completada! +Velocidad 6s"
+        else:
+            jugador.factor_velocidad = 0.65
+            jugador.timer_mod_velocidad = 5 * FPS
+            mensaje = "¡Tiempo agotado! Movimiento lento 5s"
+        contexto["mostrar_mensaje"](mensaje, 120)
+
+    def dibujar(self, surf, contexto):
+        pygame.draw.rect(surf, COLOR_PROFE_ACT, (self.x - 15, self.y - 46, 30, 46), border_radius=5)
+        pygame.draw.circle(surf, COLOR_PROFE_ACT, (int(self.x), int(self.y) - 56), 12)
+        pygame.draw.circle(surf, COLOR_TINTA, (int(self.x), int(self.y) - 56), 12, 2)
+        t = ui.f_peq.render("PROFE ACT.", True, COLOR_PROFE_ACT)
+        surf.blit(t, (self.x - t.get_width() // 2, self.y - 82))
+
+    def dibujar_minijuego(self, surf):
+        ancho_panel, alto_panel = 600, 205
+        panel = pygame.Rect(
+            (ANCHO - ancho_panel) // 2,
+            (ALTO - alto_panel) // 2,
+            ancho_panel,
+            alto_panel,
+        )
+        pygame.draw.rect(surf, (255, 255, 255), panel, border_radius=10)
+        pygame.draw.rect(surf, COLOR_PROFE_ACT, panel, 3, border_radius=10)
+
+        titulo = ui.f_ui.render("Escribe la palabra", True, COLOR_PROFE_ACT)
+        surf.blit(titulo, (ANCHO // 2 - titulo.get_width() // 2, panel.y + 22))
+
+        letras = [
+            ui.f_titulo.render(
+                letra,
+                True,
+                COLOR_VERDE if indice < self.indice_letra else (145, 145, 145),
+            )
+            for indice, letra in enumerate(self.palabra_actual)
+        ]
+        ancho_palabra = sum(letra.get_width() for letra in letras)
+        x_letra = ANCHO // 2 - ancho_palabra // 2
+        for letra in letras:
+            surf.blit(letra, (x_letra, panel.y + 62))
+            x_letra += letra.get_width()
+
+        barra = pygame.Rect(ANCHO // 2 - 210, panel.y + 145, 420, 16)
+        pygame.draw.rect(surf, (210, 210, 210), barra, border_radius=5)
+        progreso = max(0, self.timer_minijuego / DURACION_MINIJUEGO)
+        pygame.draw.rect(
+            surf,
+            COLOR_PROFE_ACT,
+            (barra.x, barra.y, int(barra.width * progreso), barra.height),
+            border_radius=5,
+        )
