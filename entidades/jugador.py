@@ -3,7 +3,7 @@ import pygame
 
 import ui
 from config import (
-    ANCHO, COLOR_AMBAR, COLOR_JUGADOR, COLOR_PROFE_ACT, COLOR_TINTA,
+    COLOR_AMBAR, COLOR_JUGADOR, COLOR_PROFE_ACT, COLOR_TINTA,
     COLOR_VERDE,
 )
 from entidades.personajes_gfx import dibujar_personaje
@@ -165,15 +165,13 @@ class Jugador:
         pygame.draw.polygon(surf, COLOR_TINTA, flecha, 2)
 
         if self.timer_hablando > 0:
-            t_msg = ui.f_peq.render(
-                self.escenario.frase_jugador, True, COLOR_JUGADOR
+            ui.dibujar_globo_comic(
+                surf,
+                self.escenario.frase_jugador,
+                self.x,
+                self.y - 68,
+                color_borde=(37, 99, 235),
             )
-            ancho_caja = t_msg.get_width() + 14
-            cx = max(25 + ancho_caja // 2, min(ANCHO - 25 - ancho_caja // 2, int(self.x)))
-            cy = int(self.y) - 110
-            pygame.draw.rect(surf, (255, 255, 255), (cx - ancho_caja // 2, cy, ancho_caja, 24), border_radius=5)
-            pygame.draw.rect(surf, COLOR_JUGADOR, (cx - ancho_caja // 2, cy, ancho_caja, 24), 2, border_radius=5)
-            surf.blit(t_msg, (cx - t_msg.get_width() // 2, cy + 4))
         elif self.timer_abriendo > 0:
             timer_total = self.escenario.puerta_bloqueada.get("timer_abrir", 90)
             progreso = (timer_total - self.timer_abriendo) / timer_total

@@ -3,7 +3,6 @@ import random
 import pygame
 
 import ui
-from config import ANCHO
 from entidades.personajes_gfx import dibujar_personaje
 from entidades.profesores.base import ProfesorBase
 from escenarios import ESCENARIO_PABELLON_CENTRAL
@@ -204,26 +203,12 @@ class ProfesorHistoria(ProfesorBase):
         if self.timer_charla == 0:
             self._terminar_charla(contexto["jugador"])
 
-    def _envolver_texto(self, texto, ancho_maximo):
-        lineas = []
-        linea = ""
-        for palabra in texto.split():
-            candidata = f"{linea} {palabra}".strip()
-            if linea and ui.f_peq.size(candidata)[0] > ancho_maximo:
-                lineas.append(linea)
-                linea = palabra
-            else:
-                linea = candidata
-        if linea:
-            lineas.append(linea)
-        return lineas
-
     def dibujar(self, surf, contexto):
         dibujar_personaje(
             surf,
-            self.x,
-            self.y,
-            escala=0.98,
+            int(self.x),
+            int(self.y),
+            escala=0.98 * 1.1,
             direccion=self.direccion,
             fase_paso=0.0 if (contexto["apagon_activo"] or self.timer_charla > 0) else self.fase_paso,
             piel=(222, 178, 146),
@@ -244,24 +229,11 @@ class ProfesorHistoria(ProfesorBase):
             texto = ui.f_peq.render("?!", True, (255, 220, 80))
             surf.blit(texto, (self.x - texto.get_width() // 2, self.y - 84))
         elif self.timer_charla > 0:
-            lineas = self._envolver_texto(self.frase_actual, 510)
-            restantes = f"{self.timer_charla / 60:.1f}s  [ESPACIO] Asentir rápido"
-            lineas_renderizadas = [
-                ui.f_peq.render(linea, True, (30, 40, 65))
-                for linea in lineas + [restantes]
-            ]
-            ancho = max(texto.get_width() for texto in lineas_renderizadas) + 16
-            alto = len(lineas_renderizadas) * 16 + 10
-            centro_x = max(
-                ancho // 2 + 5,
-                min(ANCHO - ancho // 2 - 5, int(self.x)),
+            ui.dibujar_globo_comic(
+                surf,
+                self.frase_actual,
+                self.x,
+                self.y - 68,
+                color_borde=COLOR_HISTORIA,
+                subtexto=f"{self.timer_charla / 60:.1f}s  [ESPACIO] Asentir rápido",
             )
-            arriba = max(58, int(self.y) - 100 - alto)
-            caja = pygame.Rect(centro_x - ancho // 2, arriba, ancho, alto)
-            pygame.draw.rect(surf, (255, 255, 255), caja, border_radius=5)
-            pygame.draw.rect(surf, COLOR_HISTORIA, caja, 2, border_radius=5)
-            for indice, texto in enumerate(lineas_renderizadas):
-                surf.blit(
-                    texto,
-                    (centro_x - texto.get_width() // 2, arriba + 5 + indice * 16),
-                )

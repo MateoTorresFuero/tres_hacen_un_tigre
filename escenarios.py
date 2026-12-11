@@ -31,7 +31,7 @@ class Escenario:
         margen_inicio_estudiante=45,
         puertas_aula=None,
         camaras=None,
-        etiqueta_destino: str = "TIENDA",
+        etiqueta_destino: str = "IMPRESIONES",
         frases_rumor: list[str] | None = None,
         frase_jugador: str = "El profesor dijo que el trabajo se entrega impreso",
     ):
@@ -171,6 +171,7 @@ class Escenario:
 ESCENARIO_PABELLON_CENTRAL = Escenario(
     id="edificio_principal",
     nombre="Pabellón Central",
+    etiqueta_destino="IMPRESIONES",
     pisos_y=[ALTO - 40, ALTO - 220, ALTO - 400],
     nombres_pisos=[
         "PISO 1: Tienda y Caja Eléctrica",
@@ -244,13 +245,14 @@ ESCENARIO_NIVEL3.caja_luz = {"piso": 1, "x": 320}
 ESCENARIO_PABELLON_AULAS = Escenario(
     id="pabellon_aulas",
     nombre="Pabellón de Aulas",
+    etiqueta_destino="IMPRESIONES",
     pisos_y=ESCENARIO_PABELLON_CENTRAL.pisos_y,
     nombres_pisos=ESCENARIO_PABELLON_CENTRAL.nombres_pisos,
     limites_piso=ESCENARIO_PABELLON_CENTRAL.limites_piso,
     escaleras=ESCENARIO_PABELLON_CENTRAL.escaleras,
     puerta_bloqueada=dict(ESCENARIO_PABELLON_CENTRAL.puerta_bloqueada),
     impresora=dict(ESCENARIO_PABELLON_CENTRAL.impresora),
-    caja_luz=dict(ESCENARIO_PABELLON_CENTRAL.caja_luz),
+    caja_luz={"piso": 1, "x": 430},
     hoja_curso=dict(ESCENARIO_PABELLON_CENTRAL.hoja_curso),
     altura_piso=ESCENARIO_PABELLON_CENTRAL.altura_piso,
     tema_visual=dict(ESCENARIO_PABELLON_CENTRAL.tema_visual),
@@ -281,6 +283,7 @@ ESCENARIO_PABELLON_AULAS = Escenario(
 ESCENARIO_FACULTAD = Escenario(
     id="facultad",
     nombre="Pabellón de Facultad",
+    etiqueta_destino="IMPRESIONES",
     pisos_y=[ALTO - 35, ALTO - 170, ALTO - 305, ALTO - 440],
     nombres_pisos=[
         "PISO 1: Laboratorios y Tienda",
@@ -353,8 +356,9 @@ ESCENARIO_TUTORIAL = Escenario(
         "x": 120,
         "x_min": 65,
         "x_max": 175,
-        "etiqueta": "TIENDA",
+        "etiqueta": "IMPRESIONES",
     },
+    etiqueta_destino="IMPRESIONES",
     inicio_jugador=(0, 170),
     inicio_estudiantes=[(50, 910)],
     puertas_aula=[{"piso": 0, "x": 480, "etiqueta": "AULA 1"}],

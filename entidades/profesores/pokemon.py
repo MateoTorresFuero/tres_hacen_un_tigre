@@ -4,7 +4,7 @@ import pygame
 
 import ui
 from config import (
-    ALTO, ANCHO, COLOR_TINTA, COLOR_VERDE, FPS, MAX_FALTAS,
+    ALTO, ANCHO, COLOR_TINTA, FPS, MAX_FALTAS,
 )
 from entidades.personajes_gfx import dibujar_personaje
 from entidades.profesores.base import ProfesorBase
@@ -16,9 +16,9 @@ COLOR_BLANCO = (255, 255, 255)
 COLOR_CURSOR = (45, 75, 190)
 
 CONFIGURACION_FASES = {
-    1: (0.35, 0.022),
-    2: (0.24, 0.028),
-    3: (0.15, 0.035),
+    1: (0.35, 0.015),
+    2: (0.25, 0.019),
+    3: (0.17, 0.023),
 }
 
 
@@ -297,9 +297,9 @@ class ProfesorPokemon(ProfesorBase):
     def dibujar(self, surf, contexto):
         dibujar_personaje(
             surf,
-            self.x,
-            self.y,
-            escala=1.08,
+            int(self.x),
+            int(self.y),
+            escala=1.08 * 1.1,
             direccion=self.direccion,
             fase_paso=0.0 if (contexto["apagon_activo"] or self.en_minijuego) else self.fase_paso,
             piel=(236, 196, 160),
@@ -323,30 +323,41 @@ class ProfesorPokemon(ProfesorBase):
             surf.blit(alerta, (self.x - alerta.get_width() // 2, self.y - 88))
 
     def dibujar_minijuego(self, surf):
-        ancho_panel, alto_panel = 760, 230
+        ui.dibujar_velo_modal(surf)
+        ancho_panel, alto_panel = 760, 250
         panel = pygame.Rect(
             (ANCHO - ancho_panel) // 2,
             (ALTO - alto_panel) // 2,
             ancho_panel,
             alto_panel,
         )
-        pygame.draw.rect(surf, (255, 255, 255), panel, border_radius=10)
-        pygame.draw.rect(surf, COLOR_POKEMON, panel, 3, border_radius=10)
+        pygame.draw.rect(surf, COLOR_TINTA, panel.move(5, 5), border_radius=18)
+        pygame.draw.rect(surf, (198, 40, 40), panel, border_radius=18)
+        pygame.draw.rect(surf, COLOR_TINTA, panel, 3, border_radius=18)
+        pygame.draw.rect(
+            surf, COLOR_TINTA, panel.inflate(-10, -10), 2, border_radius=14
+        )
 
-        titulo = ui.f_ui.render(
-            "¡TE LANZÓ UNA POKÉBALL! Pulsa [ESPACIO] en la zona verde",
+        titulo = ui.f_ui.render("¡TE LANZÓ UNA POKÉBALL!", True, COLOR_BLANCO)
+        surf.blit(titulo, titulo.get_rect(center=(panel.centerx, panel.y + 30)))
+
+        pantalla = pygame.Rect(
+            panel.x + 22, panel.y + 58, panel.width - 44, 168
+        )
+        pygame.draw.rect(surf, (238, 242, 230), pantalla, border_radius=8)
+        pygame.draw.rect(surf, COLOR_TINTA, pantalla, 3, border_radius=8)
+        subtitulo = ui.f_ui.render(
+            f"Pulsa [ESPACIO] en la zona verde — Movimiento {self.fase_actual}/3",
             True,
-            COLOR_POKEMON,
+            COLOR_TINTA,
         )
-        surf.blit(titulo, (ANCHO // 2 - titulo.get_width() // 2, panel.y + 24))
-
-        intento = ui.f_sub.render(
-            f"Movimiento {self.fase_actual}/3", True, COLOR_TINTA,
+        surf.blit(
+            subtitulo,
+            subtitulo.get_rect(center=(panel.centerx, pantalla.y + 30)),
         )
-        surf.blit(intento, (ANCHO // 2 - intento.get_width() // 2, panel.y + 74))
 
-        barra = pygame.Rect(ANCHO // 2 - 230, panel.y + 135, 460, 28)
-        pygame.draw.rect(surf, (205, 205, 205), barra, border_radius=5)
+        barra = pygame.Rect(ANCHO // 2 - 230, pantalla.y + 82, 460, 34)
+        pygame.draw.rect(surf, (218, 220, 210), barra)
         ancho_objetivo = int(barra.width * self.ancho_zona)
         zona = pygame.Rect(
             barra.centerx - ancho_objetivo // 2,
@@ -354,11 +365,56 @@ class ProfesorPokemon(ProfesorBase):
             ancho_objetivo,
             barra.height,
         )
-        pygame.draw.rect(surf, COLOR_VERDE, zona, border_radius=5)
-        pygame.draw.rect(surf, COLOR_TINTA, barra, 2, border_radius=5)
+        pygame.draw.rect(surf, (65, 220, 105), zona)
+        pygame.draw.line(
+            surf, COLOR_TINTA, (zona.left, barra.y), (zona.left, barra.bottom), 2
+        )
+        pygame.draw.line(
+            surf, COLOR_TINTA, (zona.right, barra.y), (zona.right, barra.bottom), 2
+        )
+        pygame.draw.rect(surf, COLOR_TINTA, barra, 3)
 
         x_cursor = barra.x + int(barra.width * self.cursor)
         pygame.draw.line(
-            surf, COLOR_CURSOR, (x_cursor, barra.y - 10),
-            (x_cursor, barra.bottom + 10), 4,
+            surf,
+            COLOR_TINTA,
+            (x_cursor, barra.y - 9),
+            (x_cursor, barra.bottom + 9),
+            7,
         )
+        pygame.draw.line(
+            surf,
+            COLOR_CURSOR,
+            (x_cursor, barra.y - 9),
+            (x_cursor, barra.bottom + 9),
+            3,
+        )
+        puntas_cursor = (
+            (
+                (
+                    (x_cursor, barra.y - 17),
+                    (x_cursor - 8, barra.y - 7),
+                    (x_cursor + 8, barra.y - 7),
+                ),
+                (
+                    (x_cursor, barra.y - 14),
+                    (x_cursor - 5, barra.y - 8),
+                    (x_cursor + 5, barra.y - 8),
+                ),
+            ),
+            (
+                (
+                    (x_cursor, barra.bottom + 17),
+                    (x_cursor - 8, barra.bottom + 7),
+                    (x_cursor + 8, barra.bottom + 7),
+                ),
+                (
+                    (x_cursor, barra.bottom + 14),
+                    (x_cursor - 5, barra.bottom + 8),
+                    (x_cursor + 5, barra.bottom + 8),
+                ),
+            ),
+        )
+        for punta, relleno in puntas_cursor:
+            pygame.draw.polygon(surf, COLOR_TINTA, punta)
+            pygame.draw.polygon(surf, COLOR_CURSOR, relleno)

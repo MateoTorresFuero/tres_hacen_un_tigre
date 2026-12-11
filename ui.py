@@ -1,4 +1,5 @@
 import os
+import re
 import pygame
 from PIL import Image, ImageSequence
 
@@ -12,6 +13,7 @@ ASSETS_DIR = os.path.join(os.path.dirname(__file__), "assets")
 AUDIO_DIR = os.path.join(ASSETS_DIR, "audio")
 _GIF_CACHE = {}
 _inicio_gif_ms = 0
+_VELO_MODAL = None
 
 pantalla = None
 reloj = None
@@ -19,13 +21,11 @@ f_titulo = None
 f_sub = None
 f_ui = None
 f_peq = None
-f_piso = None
 f_etiqueta_puerta = None
 
 
 def inicializar_ui():
-    global pantalla, reloj, f_titulo, f_sub, f_ui, f_peq
-    global f_piso, f_etiqueta_puerta
+    global pantalla, reloj, f_titulo, f_sub, f_ui, f_peq, f_etiqueta_puerta
     pygame.init()
     try:
         if not pygame.mixer.get_init():
@@ -35,21 +35,288 @@ def inicializar_ui():
     pantalla = pygame.display.set_mode((ANCHO, ALTO))
     pygame.display.set_caption("¿Era Impreso?! — 3 Pisos (Sigilo)")
     reloj = pygame.time.Clock()
-    f_titulo = pygame.font.SysFont("georgia", 36, bold=True)
-    f_sub = pygame.font.SysFont("arial", 20, bold=True)
-    f_ui = pygame.font.SysFont("arial", 17, bold=True)
-    f_peq = pygame.font.SysFont("arial", 13, bold=True)
-    f_piso = pygame.font.SysFont("arial", 11, bold=True)
-    f_etiqueta_puerta = pygame.font.SysFont("arial", 10, bold=True)
+    f_titulo = pygame.font.SysFont("consolas", 36, bold=True)
+    f_sub = pygame.font.SysFont("consolas", 20, bold=True)
+    f_ui = pygame.font.SysFont("consolas", 17, bold=True)
+    f_peq = pygame.font.SysFont("consolas", 13, bold=True)
+    f_etiqueta_puerta = pygame.font.SysFont("consolas", 10, bold=True)
     return pantalla, reloj
 
 
-def _blit_etiqueta_con_fondo(surf, texto, centro, color_tinta):
+def dibujar_globo_comic(
+    pantalla,
+    texto,
+    x_emisor,
+    y_emisor,
+    color_borde=COLOR_TINTA,
+    subtexto=None,
+):
+    fuente = f_peq or pygame.font.SysFont("consolas", 13, bold=True)
+    fuente_subtexto = f_peq or fuente
+    ancho_maximo = min(ANCHO - 80, 380)
+    lineas = []
+    linea = ""
+    for palabra in texto.split():
+        candidata = f"{linea} {palabra}".strip()
+        if linea and fuente.size(candidata)[0] > ancho_maximo:
+            lineas.append(linea)
+            linea = palabra
+        else:
+            linea = candidata
+    if linea:
+        lineas.append(linea)
+
+    alto_linea = fuente.get_linesize()
+    alto_subtexto = fuente_subtexto.get_linesize() if subtexto else 0
+    ancho_texto = max(
+        [fuente.size(linea)[0] for linea in lineas]
+        + ([fuente_subtexto.size(subtexto)[0]] if subtexto else [0])
+    )
+    ancho = min(ancho_maximo, ancho_texto + 24)
+    alto = len(lineas) * alto_linea + alto_subtexto + 20
+    centro_x = max(
+        40 + ancho // 2,
+        min(ANCHO - 40 - ancho // 2, int(x_emisor)),
+    )
+    caja = pygame.Rect(centro_x - ancho // 2, 0, ancho, alto)
+    caja.bottom = max(40 + alto, min(ALTO - 40, int(y_emisor) - 10))
+    cola_x = max(caja.left + 14, min(caja.right - 14, int(x_emisor)))
+    punta_cola = (
+        int(x_emisor),
+        max(caja.bottom + 5, min(ALTO - 4, int(y_emisor))),
+    )
+    base_cola = [
+        (cola_x - 10, caja.bottom - 1),
+        (cola_x + 10, caja.bottom - 1),
+    ]
+
+    sombra_cola = [
+        (base_cola[0][0] + 3, base_cola[0][1] + 3),
+        (base_cola[1][0] + 3, base_cola[1][1] + 3),
+        (punta_cola[0] + 3, punta_cola[1] + 3),
+    ]
+    pygame.draw.polygon(pantalla, COLOR_TINTA, sombra_cola)
+    sombra = caja.move(3, 3)
+    pygame.draw.rect(pantalla, COLOR_TINTA, sombra, border_radius=6)
+
+    pygame.draw.polygon(pantalla, (252, 248, 238), [*base_cola, punta_cola])
+    pygame.draw.rect(pantalla, (252, 248, 238), caja, border_radius=6)
+    pygame.draw.rect(pantalla, COLOR_TINTA, caja, 3, border_radius=6)
+    pygame.draw.line(pantalla, COLOR_TINTA, base_cola[0], punta_cola, 2)
+    pygame.draw.line(pantalla, COLOR_TINTA, base_cola[1], punta_cola, 2)
+
+    y_texto = caja.top + 9
+    for linea in lineas:
+        imagen = fuente.render(linea, True, COLOR_TINTA)
+        pantalla.blit(
+            imagen,
+            imagen.get_rect(center=(caja.centerx, y_texto + alto_linea // 2)),
+        )
+        y_texto += alto_linea
+    if subtexto:
+        imagen_subtexto = fuente_subtexto.render(subtexto, True, (139, 90, 43))
+        pantalla.blit(
+            imagen_subtexto,
+            imagen_subtexto.get_rect(
+                center=(caja.centerx, y_texto + alto_subtexto // 2)
+            ),
+        )
+
+
+def dibujar_banner_mensaje(pantalla, texto, tipo):
+    colores_estado = {
+        "preaviso": (217, 119, 6),
+        "falta": (220, 38, 38),
+        "positivo": (22, 101, 52),
+    }
+    color_estado = colores_estado[tipo]
+    fuente = f_sub or pygame.font.SysFont("consolas", 20, bold=True)
+    imagen = fuente.render(texto, True, COLOR_TINTA)
+    caja = imagen.get_rect().inflate(34, 16)
+    caja.midbottom = (ANCHO // 2, ALTO - 14)
+
+    pygame.draw.rect(pantalla, COLOR_TINTA, caja.move(4, 4), border_radius=6)
+    pygame.draw.rect(pantalla, (252, 248, 238), caja, border_radius=6)
+    pygame.draw.rect(
+        pantalla,
+        color_estado,
+        (caja.left + 4, caja.top + 4, 8, caja.height - 8),
+        border_radius=2,
+    )
+    pygame.draw.rect(pantalla, COLOR_TINTA, caja, 3, border_radius=6)
+    pantalla.blit(imagen, imagen.get_rect(center=(caja.centerx + 5, caja.centery)))
+
+
+def dibujar_panel_locutor(pantalla, texto):
+    panel = pygame.Rect(130, 75, 700, 150)
+    pygame.draw.rect(pantalla, COLOR_TINTA, panel.move(4, 4), border_radius=8)
+    pygame.draw.rect(pantalla, (252, 248, 238), panel, border_radius=8)
+    pygame.draw.rect(pantalla, COLOR_TINTA, panel, 3, border_radius=8)
+
+    retrato = pygame.Rect(panel.x + 18, panel.y + 14, 112, 122)
+    pygame.draw.rect(pantalla, (233, 241, 232), retrato, border_radius=5)
+
+    piel = (232, 188, 151)
+    pelo = (48, 38, 34)
+    pygame.draw.polygon(
+        pantalla,
+        (26, 95, 74),
+        [
+            (retrato.x + 15, retrato.y + 96),
+            (retrato.x + 22, retrato.y + 72),
+            (retrato.x + 38, retrato.y + 66),
+            (retrato.x + 76, retrato.y + 66),
+            (retrato.x + 92, retrato.y + 75),
+            (retrato.x + 98, retrato.y + 96),
+        ],
+    )
+    pygame.draw.rect(
+        pantalla,
+        piel,
+        (retrato.x + 46, retrato.y + 57, 20, 20),
+        border_radius=3,
+    )
+    pygame.draw.ellipse(
+        pantalla, piel, (retrato.x + 34, retrato.y + 20, 44, 49)
+    )
+    pygame.draw.ellipse(
+        pantalla, pelo, (retrato.x + 32, retrato.y + 13, 48, 30)
+    )
+    pygame.draw.polygon(
+        pantalla,
+        pelo,
+        [
+            (retrato.x + 34, retrato.y + 32),
+            (retrato.x + 39, retrato.y + 20),
+            (retrato.x + 49, retrato.y + 25),
+            (retrato.x + 59, retrato.y + 18),
+            (retrato.x + 72, retrato.y + 26),
+            (retrato.x + 78, retrato.y + 37),
+            (retrato.x + 69, retrato.y + 33),
+            (retrato.x + 61, retrato.y + 38),
+            (retrato.x + 51, retrato.y + 33),
+            (retrato.x + 42, retrato.y + 39),
+        ],
+    )
+    pygame.draw.arc(
+        pantalla,
+        COLOR_TINTA,
+        (retrato.x + 27, retrato.y + 8, 60, 67),
+        3.14,
+        6.28,
+        4,
+    )
+    pygame.draw.rect(
+        pantalla,
+        COLOR_TINTA,
+        (retrato.x + 27, retrato.y + 37, 10, 23),
+        border_radius=3,
+    )
+    pygame.draw.rect(
+        pantalla,
+        COLOR_TINTA,
+        (retrato.x + 77, retrato.y + 37, 10, 23),
+        border_radius=3,
+    )
+    pygame.draw.circle(
+        pantalla, COLOR_TINTA, (retrato.x + 47, retrato.y + 44), 2
+    )
+    pygame.draw.circle(
+        pantalla, COLOR_TINTA, (retrato.x + 65, retrato.y + 44), 2
+    )
+    pygame.draw.line(
+        pantalla,
+        COLOR_TINTA,
+        (retrato.x + 50, retrato.y + 56),
+        (retrato.x + 62, retrato.y + 56),
+        2,
+    )
+    pygame.draw.lines(
+        pantalla,
+        COLOR_TINTA,
+        False,
+        [
+            (retrato.x + 31, retrato.y + 50),
+            (retrato.x + 39, retrato.y + 64),
+            (retrato.x + 51, retrato.y + 64),
+        ],
+        3,
+    )
+    pygame.draw.circle(
+        pantalla, (220, 38, 38), (retrato.x + 52, retrato.y + 64), 4
+    )
+    pygame.draw.rect(
+        pantalla,
+        (26, 95, 74),
+        (retrato.x + 17, retrato.y + 98, 78, 18),
+        border_radius=3,
+    )
+    etiqueta = (f_peq or pygame.font.SysFont("consolas", 13, bold=True)).render(
+        "LOCUTOR", True, (252, 248, 238)
+    )
+    pantalla.blit(
+        etiqueta,
+        etiqueta.get_rect(
+            center=(retrato.centerx, retrato.y + 107)
+        ),
+    )
+    pygame.draw.rect(pantalla, COLOR_TINTA, retrato, 2, border_radius=5)
+
+    fuente = f_peq or pygame.font.SysFont("consolas", 13, bold=True)
+    area = pygame.Rect(
+        panel.x + 150, panel.y + 18, panel.width - 168, panel.height - 36
+    )
+    tokens = re.findall(r"\[[^\]]+\]|\s+|[^\s\[]+", texto)
+    lineas = [[]]
+    ancho_linea = 0
+    for token in tokens:
+        if token.isspace() and ancho_linea == 0:
+            continue
+        color = (29, 78, 216) if token.startswith("[") else COLOR_TINTA
+        imagen = fuente.render(token, True, color)
+        if ancho_linea + imagen.get_width() > area.width and ancho_linea:
+            lineas.append([])
+            ancho_linea = 0
+            if token.isspace():
+                continue
+        lineas[-1].append((imagen, imagen.get_width()))
+        ancho_linea += imagen.get_width()
+
+    alto_linea = fuente.get_linesize() + 1
+    y = area.y + max(0, (area.height - len(lineas) * alto_linea) // 2)
+    for linea in lineas:
+        x = area.x
+        for imagen, ancho in linea:
+            pantalla.blit(imagen, (x, y))
+            x += ancho
+        y += alto_linea
+
+
+def dibujar_velo_modal(pantalla):
+    global _VELO_MODAL
+    if _VELO_MODAL is None or _VELO_MODAL.get_size() != pantalla.get_size():
+        _VELO_MODAL = pygame.Surface(pantalla.get_size(), pygame.SRCALPHA)
+        _VELO_MODAL.fill((0, 0, 0, 95))
+    pantalla.blit(_VELO_MODAL, (0, 0))
+
+
+def _blit_etiqueta_con_fondo(
+    surf,
+    texto,
+    centro,
+    color_tinta,
+    color_fondo=(248, 246, 238, 210),
+    grosor_borde=1,
+    borde_inferior=None,
+):
     placa = texto.get_rect(center=centro).inflate(8, 4)
+    if borde_inferior is not None:
+        placa.midbottom = (centro[0], borde_inferior)
     fondo = pygame.Surface(placa.size, pygame.SRCALPHA)
-    fondo.fill((248, 246, 238, 210))
+    fondo.fill(color_fondo)
     surf.blit(fondo, placa)
-    pygame.draw.rect(surf, (*color_tinta, 150), placa, 1)
+    color_borde = color_tinta if grosor_borde > 1 else (*color_tinta, 150)
+    pygame.draw.rect(surf, color_borde, placa, grosor_borde)
     surf.blit(texto, texto.get_rect(center=placa.center))
 
 
@@ -161,20 +428,6 @@ def dibujar_escenario(surf, contexto):
             pygame.draw.line(
                 surf, color_suelo, (x_inicio, y_suelo), (x_fin, y_suelo), 4
             )
-        nombre = (
-            escenario.nombres_pisos[piso]
-            if piso < len(escenario.nombres_pisos)
-            else f"PISO {piso + 1}"
-        )
-        texto_piso = f_piso.render(
-            nombre, True, tema.get("texto", (110, 110, 120))
-        )
-        _blit_etiqueta_con_fondo(
-            surf,
-            texto_piso,
-            (x_izq + texto_piso.get_width() // 2 + 8, y_suelo - altura_piso + 23),
-            color_tinta,
-        )
 
     techo_edificio = min(escenario.pisos_y) - altura_piso
     base_edificio = max(escenario.pisos_y)
@@ -385,20 +638,23 @@ def dibujar_escenario(surf, contexto):
                 sprite_modulo.get_rect(midbottom=(x_impresora, y_suelo)),
             )
         fuente_destino = f_peq
-        if fuente_destino.size(etiqueta_impresora)[0] > 100:
+        if fuente_destino.size(etiqueta_impresora)[0] > 94:
             for tamano in range(12, 7, -1):
-                fuente_destino = pygame.font.SysFont("arial", tamano, bold=True)
-                if fuente_destino.size(etiqueta_impresora)[0] <= 100:
+                fuente_destino = pygame.font.SysFont("consolas", tamano, bold=True)
+                if fuente_destino.size(etiqueta_impresora)[0] <= 94:
                     break
         texto_impresora = fuente_destino.render(
             etiqueta_impresora, True, color_tinta
         )
-        y_etiqueta = y_suelo - (82 if sprite_modulo is not None else 48)
+        alto_modulo = sprite_modulo.get_height() if sprite_modulo else 80
         _blit_etiqueta_con_fondo(
             surf,
             texto_impresora,
-            (x_impresora, y_etiqueta),
+            (x_impresora, y_suelo),
             color_tinta,
+            color_fondo=(254, 240, 178, 255),
+            grosor_borde=2,
+            borde_inferior=y_suelo - alto_modulo - 2,
         )
 
     caja_luz = escenario.caja_luz

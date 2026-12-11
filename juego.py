@@ -498,17 +498,44 @@ class Partida:
             ui.pantalla, jugador, self.tiempo, esperando_count, self.apagon_timer,
             self.nivel_actual, len(NIVELES), self.config_nivel["meta_dinero"],
         )
+        if self.nivel_actual == 1 and self.escenario.id == "tutorial":
+            convencidos = sum(
+                1
+                for estudiante in self.estudiantes
+                if estudiante.tiene_rumor and not estudiante.silenciado
+            )
+            if convencidos >= 3:
+                mensaje_locutor = (
+                    "¡Logrado! Mira cómo van en grupo hacia IMPRESIONES. "
+                    "Espera a que lleguen al mostrador para sumar tus 10 Pts."
+                )
+            elif jugador.faltas >= 1:
+                mensaje_locutor = (
+                    "¡Cuidado con el cono rojo del Profe! Hablar frente a él suma "
+                    "FALTAS (3 = derrota). Usa [E] en la Caja Eléctrica de la "
+                    "derecha para hacer un apagón."
+                )
+            elif convencidos >= 1:
+                mensaje_locutor = (
+                    "¡Ya cayó uno! Recuerda: 'tres hacen un tigre'. Convence a 3 "
+                    "estudiantes para que vayan juntos a IMPRESIONES (+10 Pts)."
+                )
+            else:
+                mensaje_locutor = (
+                    "¡Ey, cachimbo! Esparce el rumor antes de entregar el trabajo. "
+                    "Muévete con [A / D] o Flechas y mantén [ESPACIO] junto a un "
+                    "estudiante."
+                )
+            ui.dibujar_panel_locutor(ui.pantalla, mensaje_locutor)
         if self.preaviso_activo:
-            t_pre = ui.f_sub.render("¡PREAVISO DE ALARMA! El Profe te vio a lo lejos", True, COLOR_AMBAR)
-            pygame.draw.rect(ui.pantalla, (255, 248, 215), (ANCHO // 2 - t_pre.get_width() // 2 - 12, 65, t_pre.get_width() + 24, 34), border_radius=6)
-            pygame.draw.rect(ui.pantalla, COLOR_AMBAR, (ANCHO // 2 - t_pre.get_width() // 2 - 12, 65, t_pre.get_width() + 24, 34), 2, border_radius=6)
-            ui.pantalla.blit(t_pre, (ANCHO // 2 - t_pre.get_width() // 2, 70))
+            ui.dibujar_banner_mensaje(
+                ui.pantalla,
+                "¡PREAVISO DE ALARMA! El Profe te vio a lo lejos",
+                "preaviso",
+            )
         elif self.timer_mensaje > 0:
-            color_mensaje = COLOR_ROJO if ("FALTA" in self.mensaje or "CÁMARA" in self.mensaje) else COLOR_VERDE
-            t_m = ui.f_sub.render(self.mensaje, True, color_mensaje)
-            pygame.draw.rect(ui.pantalla, (255, 255, 240), (ANCHO // 2 - t_m.get_width() // 2 - 12, 65, t_m.get_width() + 24, 34), border_radius=6)
-            pygame.draw.rect(ui.pantalla, color_mensaje, (ANCHO // 2 - t_m.get_width() // 2 - 12, 65, t_m.get_width() + 24, 34), 2, border_radius=6)
-            ui.pantalla.blit(t_m, (ANCHO // 2 - t_m.get_width() // 2, 70))
+            tipo_mensaje = "falta" if "FALTA" in self.mensaje else "positivo"
+            ui.dibujar_banner_mensaje(ui.pantalla, self.mensaje, tipo_mensaje)
         if self.minijuego_activo:
             if self.profesor_minijuego is None:
                 raise RuntimeError("Hay un minijuego activo sin profesor responsable")

@@ -16,8 +16,8 @@ COLOR_BLANCO = (255, 255, 255)
 COLOR_ORO = (255, 212, 55)
 COLOR_ESTRELLA_VACIA = (95, 75, 55)
 COLOR_TITULO_AZUL = (38, 158, 235)
-COLOR_BOTON_VERDE = (108, 204, 48)
-COLOR_BOTON_VERDE_HOVER = (132, 224, 68)
+COLOR_BOTON_VERDE = (34, 139, 34)
+COLOR_BOTON_VERDE_HOVER = (46, 160, 50)
 
 # Colores arquitectónicos de la Facultad de Ciencias
 COL_CONCRETO_TOP = (232, 230, 224)
@@ -50,11 +50,11 @@ HITBOX_PABELLONES = {
 }
 
 DESCRIPCIONES_NIVELES = {
-    1: "Pasillo Introductorio — Entrada, sendero y puesto de impresiones",
-    2: "Centro R3 — Centro de Investigación, cámaras y Profe de Historia",
-    3: "Pabellón Central — Biblioteca FC, puerta cerrada y Profe Actividad",
-    4: "Pabellón de Aulas — Puertas de aula y Profe Pokémon",
-    5: "Pabellón de Facultad — 4 pisos entre árboles y todos los profesores",
+    1: "Convence a 3 estudiantes sin que te vea el profe.",
+    2: "R3 y Biblioteca: esquiva las cámaras y al Profe Historia.",
+    3: "Pabellón Central: cuidado con la Práctica Sin IA.",
+    4: "Pabellón de Aulas: ¡el Profe Pokémon te perseguirá!",
+    5: "Caos en la Facultad: 4 pisos y todos los profes.",
 }
 
 _FONDO_CACHE = None
@@ -597,7 +597,9 @@ def _dibujar_estrella(surf, cx, cy, radio, color_relleno, color_borde=COLOR_TINT
     pygame.draw.polygon(surf, color_borde, puntos, 2)
 
 
-def _dibujar_badge_nivel(surf, numero, centro, estrellas, completado, hovered, seleccionado, tick):
+def _dibujar_badge_nivel(
+    surf, numero, centro, estrellas, completado, hovered, seleccionado, tick
+):
     cx, cy = centro
     radio_ext = 25 if (hovered or seleccionado) else 22
     pulso = 2 * math.sin(tick * 0.08) if (hovered or seleccionado) else 0
@@ -640,8 +642,8 @@ def _dibujar_badge_nivel(surf, numero, centro, estrellas, completado, hovered, s
 
     offsets = [(-38, 12), (-21, 29), (0, 37), (21, 29), (38, 12)]
     for idx, (ox_e, oy_e) in enumerate(offsets):
-        col = COLOR_ORO if idx < estrellas else COLOR_ESTRELLA_VACIA
-        _dibujar_estrella(surf, cx + ox_e, cy + oy_e, 8, col)
+        color = COLOR_ORO if idx < estrellas else COLOR_ESTRELLA_VACIA
+        _dibujar_estrella(surf, cx + ox_e, cy + oy_e, 8, color)
 
 
 def obtener_nivel_en_posicion(pos_mouse):
@@ -696,26 +698,26 @@ def dibujar_portada(
         grosor=3,
     )
 
-    panel_titulo = pygame.Rect(ANCHO - 275, 10, 260, 48)
-    pygame.draw.rect(surf, (248, 246, 238), panel_titulo, border_radius=10)
+    panel_titulo = pygame.Rect(ANCHO - 285, 10, 270, 64)
+    pygame.draw.rect(
+        surf, COLOR_TINTA, panel_titulo.move(4, 4), border_radius=8
+    )
+    pygame.draw.rect(surf, (252, 248, 238), panel_titulo, border_radius=8)
     pygame.draw.rect(surf, COLOR_TINTA, panel_titulo, 3, border_radius=10)
-    _dibujar_texto_contorno(
-        surf,
-        "¿ERA IMPRESO?!",
-        _fuente("georgia", 18, True),
-        (panel_titulo.centerx, panel_titulo.y + 17),
-        COLOR_JUGADOR,
-        COLOR_BLANCO,
-        grosor=1,
-        centrado=True,
-        sombra=False,
+    titulo = _fuente("consolas", 18, True).render(
+        "¿ERA IMPRESO?!", True, (29, 78, 216)
     )
-    sub = _fuente("arial", 10, True).render(
-        "Facultad de Ciencias — Elige un pabellón",
-        True,
-        COLOR_TINTA,
+    surf.blit(
+        titulo,
+        titulo.get_rect(center=(panel_titulo.centerx, panel_titulo.y + 23)),
     )
-    surf.blit(sub, sub.get_rect(center=(panel_titulo.centerx, panel_titulo.y + 36)))
+    sub = _fuente("consolas", 11, True).render(
+        "El rumor de la Facultad", True, COLOR_TINTA
+    )
+    surf.blit(
+        sub,
+        sub.get_rect(center=(panel_titulo.centerx, panel_titulo.y + 48)),
+    )
 
     for numero in sorted(niveles.keys()):
         estrellas = estrellas_por_nivel.get(numero, 0)
@@ -733,42 +735,38 @@ def dibujar_portada(
 
     btn = rect_boton_controles()
     btn_hover = btn.collidepoint(pos_mouse)
-    pygame.draw.rect(surf, COLOR_TINTA, btn.move(2, 3), border_radius=10)
+    pygame.draw.rect(surf, COLOR_TINTA, btn.move(4, 4), border_radius=8)
     pygame.draw.rect(
         surf,
         COLOR_BOTON_VERDE_HOVER if btn_hover else COLOR_BOTON_VERDE,
         btn,
-        border_radius=10,
+        border_radius=8,
     )
-    pygame.draw.rect(surf, COLOR_TINTA, btn, 3, border_radius=10)
-    _dibujar_texto_contorno(
-        surf,
-        "CONTROLES",
-        _fuente("georgia", 20, True),
-        btn.center,
-        COLOR_BLANCO,
-        COLOR_TINTA,
-        grosor=2,
-        centrado=True,
-        sombra=False,
+    pygame.draw.rect(surf, COLOR_TINTA, btn, 3, border_radius=8)
+    texto_btn = _fuente("consolas", 18, True).render(
+        "CONTROLES", True, (252, 248, 238)
     )
+    surf.blit(texto_btn, texto_btn.get_rect(center=btn.center))
 
     if activo in niveles:
         info = niveles[activo]
         tarjeta = pygame.Rect(ANCHO - 430, ALTO - 86, 412, 70)
-        pygame.draw.rect(surf, (248, 246, 238), tarjeta, border_radius=10)
-        pygame.draw.rect(surf, COLOR_TINTA, tarjeta, 3, border_radius=10)
+        pygame.draw.rect(surf, COLOR_TINTA, tarjeta.move(4, 4), border_radius=8)
+        pygame.draw.rect(surf, (252, 248, 238), tarjeta, border_radius=8)
+        pygame.draw.rect(surf, COLOR_TINTA, tarjeta, 3, border_radius=8)
 
-        titulo_niv = _fuente("arial", 15, True).render(info["nombre"], True, COLOR_JUGADOR)
-        surf.blit(titulo_niv, (tarjeta.x + 12, tarjeta.y + 8))
+        titulo_niv = _fuente("arial", 15, True).render(
+            info["nombre"], True, (29, 78, 216)
+        )
+        surf.blit(titulo_niv, (tarjeta.x + 12, tarjeta.y + 7))
 
         desc = DESCRIPCIONES_NIVELES.get(activo, info["escenario"].nombre)
         txt_desc = _fuente("arial", 12, False).render(desc, True, COLOR_TINTA)
-        surf.blit(txt_desc, (tarjeta.x + 12, tarjeta.y + 28))
+        surf.blit(txt_desc, (tarjeta.x + 12, tarjeta.y + 27))
 
         mejor = mejores_puntajes.get(activo, 0)
-        pie = _fuente("arial", 11, True).render(
-            f"Meta: {info['meta_dinero']} Pts | Tiempo: {info['duracion']}s | Mejor: {mejor} Pts  —  Clic o [ENTER]",
+        pie = _fuente("arial", 10, True).render(
+            f"Meta: {info['meta_dinero']} Pts | Tiempo: {info['duracion']}s | Récord: {mejor} Pts — Clic o [ENTER]",
             True,
             COLOR_VERDE,
         )
@@ -784,27 +782,40 @@ def _dibujar_modal_controles(surf):
     surf.blit(velo, (0, 0))
 
     modal = pygame.Rect(130, 80, ANCHO - 260, ALTO - 160)
-    pygame.draw.rect(surf, (248, 246, 238), modal, border_radius=12)
-    pygame.draw.rect(surf, COLOR_TINTA, modal, 4, border_radius=12)
+    pygame.draw.rect(surf, (252, 248, 238), modal, border_radius=12)
+    pygame.draw.rect(surf, COLOR_TINTA, modal, 3, border_radius=12)
 
-    t1 = _fuente("georgia", 28, True).render("CÓMO JUGAR", True, COLOR_JUGADOR)
-    surf.blit(t1, t1.get_rect(center=(modal.centerx, modal.y + 38)))
+    titulo = _fuente("consolas", 24, True).render(
+        "CÓMO JUGAR", True, (29, 78, 216)
+    )
+    surf.blit(titulo, titulo.get_rect(center=(modal.centerx, modal.y + 38)))
 
     lineas = [
         ("Moverse: [A / D] o Flechas  |  Escaleras: [W / S]", COLOR_TINTA),
         ("Esparcir rumor: [ESPACIO] cerca de un estudiante", COLOR_TINTA),
-        ("Cuando 3 estudiantes crean el rumor, irán juntos a imprimir (+10 Pts).", COLOR_VERDE),
-        ("", COLOR_TINTA),
-        ("Objetos [E]: Puerta bloqueada | Caja Eléctrica (apagón 6s) | Hoja del curso", COLOR_AMBAR),
-        ("¡Cuidado! Hablar o forzar puertas frente a Profes o Cámaras da FALTAS (3 = derrota).", COLOR_ROJO),
-        ("En el juego: [ESC] vuelve a este mapa de niveles.", COLOR_TINTA),
-        ("", COLOR_TINTA),
-        ("Atajos en el mapa: Clic en pabellón, teclas [1-5] o Flechas + [ENTER]", COLOR_JUGADOR),
-        ("Haz clic o pulsa [ESC] / [ESPACIO] para cerrar", COLOR_TINTA),
+        (
+            "Cuando 3 estudiantes crean el rumor, irán juntos al destino (+10 Pts).",
+            COLOR_VERDE,
+        ),
+        (
+            "Objetos [E]: Puerta bloqueada  |  Caja Eléctrica (apagón 6s)  |  Hoja del curso",
+            COLOR_AMBAR,
+        ),
+        (
+            "¡Cuidado! Hablar o forzar puertas frente a Profes o Cámaras da FALTAS (3 = derrota).",
+            COLOR_ROJO,
+        ),
+        (
+            "En el juego: [ESC] vuelve a este mapa de niveles.",
+            COLOR_TINTA,
+        ),
+        (
+            "Haz clic o pulsa [ESC] / [ESPACIO] para cerrar",
+            COLOR_TINTA,
+        ),
     ]
-    y = modal.y + 86
+    y = modal.y + 92
     for texto, color in lineas:
-        if texto:
-            t = _fuente("arial", 15, True).render(texto, True, color)
-            surf.blit(t, t.get_rect(center=(modal.centerx, y)))
-        y += 34
+        imagen = _fuente("arial", 14, True).render(texto, True, color)
+        surf.blit(imagen, imagen.get_rect(center=(modal.centerx, y)))
+        y += 42

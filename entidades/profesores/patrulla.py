@@ -120,9 +120,9 @@ class ProfesorPatrulla(ProfesorBase):
                 surf.blit(s_cerca, (x_cerca_ini, self.y - 72))
         dibujar_personaje(
             surf,
-            self.x,
-            self.y,
-            escala=1.08,
+            int(self.x),
+            int(self.y),
+            escala=1.08 * 1.1,
             direccion=1 if self.vx >= 0 else -1,
             fase_paso=0.0 if apagon_activo else self.fase_paso,
             piel=(236, 198, 166),
