@@ -35,6 +35,10 @@ class Partida:
         elif self.estado == "DERROTA":
             ui.precargar_gif("derrota.gif")
             ui.reproducir_audio_estado("derrota.wav", loop=True)
+        elif self.estado == "MENU":
+            ui.reproducir_audio_estado("musica_portada.wav", loop=True, volumen=0.28)
+        elif self.estado == "JUGANDO":
+            ui.reproducir_audio_estado("musica_juego.wav", loop=True, volumen=0.28)
         else:
             ui.detener_audio_estado()
 

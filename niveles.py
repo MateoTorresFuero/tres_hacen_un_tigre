@@ -7,7 +7,14 @@ from entidades.profesores.base import ProfesorBase
 from entidades.profesores.historia import ProfesorHistoria
 from entidades.profesores.patrulla import ProfesorPatrulla
 from entidades.profesores.pokemon import ProfesorPokemon
-from escenarios import ESCENARIO_TUTORIAL, ESCENARIO_PABELLON_CENTRAL, ESCENARIO_PABELLON_AULAS, ESCENARIO_R3, ESCENARIO_FACULTAD
+from escenarios import (
+    ESCENARIO_TUTORIAL,
+    ESCENARIO_PABELLON_CENTRAL,
+    ESCENARIO_NIVEL3,
+    ESCENARIO_PABELLON_AULAS,
+    ESCENARIO_R3,
+    ESCENARIO_FACULTAD,
+)
 
 
 def crear_entidades_actuales(
@@ -174,7 +181,7 @@ NIVELES = {
         "nombre": "Nivel 3: Actividad en Clase",
         "duracion": 75,
         "meta_dinero": 30,
-        "escenario": ESCENARIO_PABELLON_CENTRAL,
+        "escenario": ESCENARIO_NIVEL3,
         "factory_entidades": crear_entidades_nivel3,
     },
     4: {

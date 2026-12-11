@@ -10,14 +10,13 @@ from escenarios import ESCENARIO_PABELLON_CENTRAL
 
 
 COLOR_HISTORIA = (139, 90, 43)
-DURACION_CHARLA = 300
+DURACION_CHARLA = int(3.5 * 60)
 
 FRASES_HISTORIA = (
-    "¿Sabías que mis gatos Felipo y Falapo son descendientes de gatos egipcios?",
-    "En 1821 los bandos oficiales se copiaban a mano antes de imprimirse...",
-    "Ayer Felipo se durmió encima de mis apuntes del Virreinato...",
-    "La imprenta de Gutenberg tardó décadas en llegar a América, joven...",
-    "Falapo solo come si le explico la Revolución Industrial primero...",
+    "No voy a dar clases alumnos, he pisado un clavo",
+    "Se suspende la clase de mañana porque me duele el hombro",
+    "A mis IA's las he llamado Diana, Claudia y Paulina",
+    "Paulina es mi nueva asistente y me ayuda en todo",
 )
 
 
@@ -39,6 +38,7 @@ class ProfesorHistoria(ProfesorBase):
         self.timer_charla = 0
         self.cooldown_inmunidad = 0
         self.frase_actual = ""
+        self.indice_frase = 0
         self.fase_paso = 0.0
         self.direccion = 1 if self.vx >= 0 else -1
 
@@ -178,7 +178,8 @@ class ProfesorHistoria(ProfesorBase):
             return
 
         self.timer_charla = DURACION_CHARLA
-        self.frase_actual = random.choice(FRASES_HISTORIA)
+        self.frase_actual = FRASES_HISTORIA[self.indice_frase]
+        self.indice_frase = (self.indice_frase + 1) % len(FRASES_HISTORIA)
         jugador.retenido = True
         sonidos = contexto.get("sonidos")
         if sonidos is not None:

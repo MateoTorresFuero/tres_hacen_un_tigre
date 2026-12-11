@@ -19,6 +19,7 @@ PALABRAS_ACTIVIDAD = (
     "FOLLETO",
 )
 DURACION_MINIJUEGO = int(4.5 * FPS)
+DURACION_DIALOGO = int(1.5 * FPS)
 
 
 class ProfesorActividad(ProfesorBase):
@@ -35,13 +36,22 @@ class ProfesorActividad(ProfesorBase):
         self.palabra_actual = ""
         self.indice_letra = 0
         self.timer_minijuego = 0
+        self.timer_dialogo = 0
+        self.mensaje_accion = ""
+        self.timer_mensaje_accion = 0
         self.fase_paso = 0.0
 
     def actualizar(self, contexto):
+        if self.timer_mensaje_accion > 0:
+            self.timer_mensaje_accion -= 1
+
         if self.cd_actividad > 0:
             self.cd_actividad -= 1
 
         if self.en_minijuego:
+            if self.timer_dialogo > 0:
+                self.timer_dialogo -= 1
+                return
             self.timer_minijuego -= 1
             if self.timer_minijuego <= 0:
                 self._finalizar_minijuego(contexto, completado=False)
@@ -100,6 +110,8 @@ class ProfesorActividad(ProfesorBase):
         self.palabra_actual = random.choice(PALABRAS_ACTIVIDAD)
         self.indice_letra = 0
         self.timer_minijuego = DURACION_MINIJUEGO
+        self.timer_dialogo = DURACION_DIALOGO
+        self.timer_mensaje_accion = 0
         partida = contexto["partida"]
         partida.minijuego_activo = True
         partida.profesor_minijuego = self
@@ -131,17 +143,19 @@ class ProfesorActividad(ProfesorBase):
         partida.cd_inmunidad_global = 90
         self.en_minijuego = False
         self.timer_minijuego = 0
+        self.timer_dialogo = 0
         self.cd_actividad = 6 * FPS
 
         if completado:
             jugador.factor_velocidad = 1.30
             jugador.timer_mod_velocidad = 6 * FPS
             mensaje = "¡Actividad completada! +Velocidad 6s"
+            contexto["mostrar_mensaje"](mensaje, 120)
         else:
             jugador.factor_velocidad = 0.65
             jugador.timer_mod_velocidad = 5 * FPS
-            mensaje = "¡Tiempo agotado! Movimiento lento 5s"
-        contexto["mostrar_mensaje"](mensaje, 120)
+            self.mensaje_accion = "*Envía correo pidiendo que se retire de su curso"
+            self.timer_mensaje_accion = 120
 
     def dibujar(self, surf, contexto):
         dibujar_personaje(
@@ -164,7 +178,41 @@ class ProfesorActividad(ProfesorBase):
             rostro_frontal=True,
         )
 
+        if self.en_minijuego and self.timer_dialogo > 0:
+            frase = ui.f_ui.render("Actividad joven", True, COLOR_PROFE_ACT)
+            caja = frase.get_rect(center=(int(self.x), int(self.y) - 108)).inflate(20, 12)
+            caja.clamp_ip(surf.get_rect())
+            pygame.draw.rect(surf, (255, 255, 255), caja, border_radius=6)
+            pygame.draw.rect(surf, COLOR_PROFE_ACT, caja, 2, border_radius=6)
+            surf.blit(frase, frase.get_rect(center=caja.center))
+
+        if self.timer_mensaje_accion > 0:
+            lineas = []
+            linea = ""
+            for palabra in self.mensaje_accion.split():
+                candidata = f"{linea} {palabra}".strip()
+                if linea and ui.f_peq.size(candidata)[0] > 340:
+                    lineas.append(linea)
+                    linea = palabra
+                else:
+                    linea = candidata
+            if linea:
+                lineas.append(linea)
+            textos = [ui.f_peq.render(linea, True, COLOR_TINTA) for linea in lineas]
+            ancho = max(texto.get_width() for texto in textos) + 20
+            alto = len(textos) * 18 + 10
+            centro_x = max(ancho // 2 + 5, min(surf.get_width() - ancho // 2 - 5, int(self.x)))
+            arriba = max(5, int(self.y) - 102 - alto)
+            caja = pygame.Rect(centro_x - ancho // 2, arriba, ancho, alto)
+            pygame.draw.rect(surf, (255, 255, 255), caja, border_radius=6)
+            pygame.draw.rect(surf, COLOR_PROFE_ACT, caja, 2, border_radius=6)
+            for indice, texto in enumerate(textos):
+                surf.blit(texto, texto.get_rect(center=(centro_x, arriba + 5 + indice * 18 + 7)))
+
     def dibujar_minijuego(self, surf):
+        if self.timer_dialogo > 0:
+            return
+
         ancho_panel, alto_panel = 600, 205
         panel = pygame.Rect(
             (ANCHO - ancho_panel) // 2,
@@ -175,7 +223,9 @@ class ProfesorActividad(ProfesorBase):
         pygame.draw.rect(surf, (255, 255, 255), panel, border_radius=10)
         pygame.draw.rect(surf, COLOR_PROFE_ACT, panel, 3, border_radius=10)
 
-        titulo = ui.f_ui.render("Escribe la palabra", True, COLOR_PROFE_ACT)
+        titulo = ui.f_ui.render(
+            "Escriba la palabra sin usar IA", True, COLOR_PROFE_ACT
+        )
         surf.blit(titulo, (ANCHO // 2 - titulo.get_width() // 2, panel.y + 22))
 
         letras = [

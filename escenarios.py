@@ -1,4 +1,5 @@
 import random
+from copy import copy
 
 from config import ALTO, ANCHO, COLOR_FONDO_VENTANA, COLOR_TINTA
 
@@ -32,7 +33,7 @@ class Escenario:
         camaras=None,
         etiqueta_destino: str = "TIENDA",
         frases_rumor: list[str] | None = None,
-        frase_jugador: str = "¡El profe dijo que es impreso!",
+        frase_jugador: str = "El profesor dijo que el trabajo se entrega impreso",
     ):
         self.id = id
         self.nombre = nombre
@@ -236,6 +237,9 @@ ESCENARIO_PABELLON_CENTRAL = Escenario(
     inicio_jugador=(0, 120),
     limites_profesor_historia=(150, ANCHO - 60),
 )
+
+ESCENARIO_NIVEL3 = copy(ESCENARIO_PABELLON_CENTRAL)
+ESCENARIO_NIVEL3.caja_luz = {"piso": 1, "x": 320}
 
 ESCENARIO_PABELLON_AULAS = Escenario(
     id="pabellon_aulas",
