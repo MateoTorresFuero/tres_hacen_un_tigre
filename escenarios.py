@@ -1,6 +1,6 @@
 import random
 
-from config import ALTO, ANCHO, COLOR_PAPEL, COLOR_TINTA
+from config import ALTO, ANCHO, COLOR_FONDO_VENTANA, COLOR_TINTA
 
 
 class Escenario:
@@ -193,7 +193,7 @@ ESCENARIO_PABELLON_CENTRAL = Escenario(
     hoja_curso={"piso": 2, "x": 90},
     altura_piso=180,
     tema_visual={
-        "fondo": COLOR_PAPEL,
+        "fondo": COLOR_FONDO_VENTANA,
         "pared": (230, 225, 210),
         "suelo": COLOR_TINTA,
         "escalera": (165, 130, 95),
@@ -287,7 +287,7 @@ ESCENARIO_FACULTAD = Escenario(
     limites_piso=[(35, ANCHO - 35)] * 4,
     escaleras=[
         {"x": 285, "piso_inferior": 0, "piso_superior": 1},
-        {"x": 75, "piso_inferior": 1, "piso_superior": 2},
+        {"x": 115, "piso_inferior": 1, "piso_superior": 2},
         {"x": 865, "piso_inferior": 2, "piso_superior": 3},
     ],
     puerta_bloqueada={
@@ -327,7 +327,7 @@ ESCENARIO_FACULTAD = Escenario(
     puertas_aula=[
         {"piso": 0, "x": 145, "etiqueta": "LAB 1"},
         {"piso": 0, "x": 500, "etiqueta": "LAB 2"},
-        {"piso": 1, "x": 195, "etiqueta": "CEC"},
+        {"piso": 1, "x": 225, "etiqueta": "CEC"},
         {"piso": 1, "x": 510, "etiqueta": "ACECOM"},
         {"piso": 2, "x": 160, "etiqueta": "GREIC"},
         {"piso": 2, "x": 510, "etiqueta": "SALA 5"},
@@ -359,6 +359,7 @@ ESCENARIO_TUTORIAL = Escenario(
     puerta_bloqueada=None,
     hoja_curso=None,
     altura_piso=160,
+    tema_visual={"fondo": COLOR_FONDO_VENTANA},
 )
 
 ESCENARIO_R3 = Escenario(
@@ -387,4 +388,5 @@ ESCENARIO_R3 = Escenario(
     ],
     puerta_bloqueada=None,
     hoja_curso=None,
+    tema_visual={"fondo": COLOR_FONDO_VENTANA},
 )

@@ -134,9 +134,33 @@ def dibujar_escenario(surf, contexto):
                         (x_tile, y_suelo - alto_pared),
                         area=pygame.Rect(0, 0, ancho_restante, tile.get_height()),
                     )
-        pygame.draw.line(
-            surf, color_suelo, (x_inicio, y_suelo), (x_fin, y_suelo), 4
-        )
+        aberturas = [
+            escalera["x"]
+            for escalera in escenario.escaleras
+            if escalera["piso_superior"] == piso
+        ]
+        if aberturas:
+            for x_escalera in aberturas:
+                pygame.draw.line(
+                    surf,
+                    color_suelo,
+                    (x_inicio, y_suelo),
+                    (x_escalera - 27, y_suelo),
+                    4,
+                )
+                x_siguiente = x_escalera + 26
+                if x_siguiente < x_fin:
+                    pygame.draw.line(
+                        surf,
+                        color_suelo,
+                        (x_siguiente, y_suelo),
+                        (x_fin, y_suelo),
+                        4,
+                    )
+        else:
+            pygame.draw.line(
+                surf, color_suelo, (x_inicio, y_suelo), (x_fin, y_suelo), 4
+            )
         nombre = (
             escenario.nombres_pisos[piso]
             if piso < len(escenario.nombres_pisos)
@@ -287,6 +311,54 @@ def dibujar_escenario(surf, contexto):
                     sprite_bloqueo.get_rect(midbottom=(x_puerta, y_suelo)),
                 )
 
+    es_r3 = escenario.id == "r3"
+    color_larguero = (100, 116, 139) if es_r3 else (71, 85, 105)
+    color_peldano = (226, 232, 240) if es_r3 else (180, 130, 85)
+    color_sombra_peldano = (148, 163, 184) if es_r3 else (120, 74, 45)
+    for escalera in escenario.escaleras:
+        x_escalera = escalera["x"]
+        y_inferior = escalera["y_inferior"]
+        y_superior = escalera["y_superior"]
+        alto_escalera = y_inferior - y_superior
+        if alto_escalera <= 0:
+            continue
+
+        rieles = (
+            (x_escalera - 25, y_inferior, x_escalera - 11, y_superior),
+            (x_escalera + 11, y_inferior, x_escalera + 25, y_superior),
+        )
+        for x_inicio_riel, y_inicio_riel, x_fin_riel, y_fin_riel in rieles:
+            pygame.draw.line(
+                surf,
+                color_tinta,
+                (x_inicio_riel, y_inicio_riel),
+                (x_fin_riel, y_fin_riel),
+                9,
+            )
+            pygame.draw.line(
+                surf,
+                color_larguero,
+                (x_inicio_riel, y_inicio_riel),
+                (x_fin_riel, y_fin_riel),
+                5,
+            )
+
+        for y_escalon in range(y_superior + 12, y_inferior, 18):
+            progreso = (y_inferior - y_escalon) / alto_escalera
+            centro_escalon = round(x_escalera - 7 + 14 * progreso)
+            peldaño = pygame.Rect(centro_escalon - 17, y_escalon - 3, 34, 9)
+            pygame.draw.rect(surf, color_tinta, peldaño)
+            pygame.draw.rect(
+                surf,
+                color_sombra_peldano,
+                (peldaño.x + 2, peldaño.y + 5, peldaño.width - 4, 3),
+            )
+            pygame.draw.rect(
+                surf,
+                color_peldano,
+                (peldaño.x + 2, peldaño.y + 1, peldaño.width - 4, 4),
+            )
+
     impresora = escenario.impresora
     if impresora is not None:
         y_suelo = escenario.obtener_y_piso(impresora["piso"])
@@ -423,26 +495,6 @@ def dibujar_escenario(surf, contexto):
                 (x_hoja - 30, y_hoja + 8),
             )
 
-    color_escalera = tema.get("escalera", (165, 130, 95))
-    for escalera in escenario.escaleras:
-        x_escalera = escalera["x"]
-        y_inferior = escalera["y_inferior"]
-        y_superior = escalera["y_superior"]
-        pygame.draw.rect(
-            surf,
-            color_escalera,
-            (x_escalera - 22, y_superior, 44, y_inferior - y_superior),
-            3,
-        )
-        for y_escalon in range(y_superior + 15, y_inferior, 18):
-            pygame.draw.line(
-                surf,
-                color_escalera,
-                (x_escalera - 22, y_escalon),
-                (x_escalera + 22, y_escalon),
-                3,
-            )
-
     if apagon_timer > 0:
         s_osc = pygame.Surface((ANCHO, ALTO), pygame.SRCALPHA)
         s_osc.fill((20, 25, 45, 75))
@@ -497,18 +549,24 @@ def dibujar_escenario(surf, contexto):
 
 
 def dibujar_hud(surf, jugador, tiempo, esperando_trio_count, apagon_timer, nivel_actual, total_niveles, meta_dinero):
-    pygame.draw.rect(surf, (235, 230, 215), (0, 0, ANCHO, 55))
-    pygame.draw.line(surf, COLOR_TINTA, (0, 55), (ANCHO, 55), 3)
+    pygame.draw.rect(surf, (22, 25, 34), (0, 0, ANCHO, 55))
+    pygame.draw.line(surf, (55, 62, 78), (0, 55), (ANCHO, 55), 1)
 
     # Esquina izquierda: Nivel
-    surf.blit(f_ui.render(f"Nivel {nivel_actual}/{total_niveles}", True, COLOR_TINTA), (20, 17))
+    surf.blit(
+        f_ui.render(f"Nivel {nivel_actual}/{total_niveles}", True, (241, 245, 249)),
+        (20, 17),
+    )
 
     # Lado izquierdo (subcentrado): Rumor
-    t_rumor = f_ui.render(f"Rumor: {esperando_trio_count}/3", True, COLOR_RUMOR)
+    t_rumor = f_ui.render(
+        f"Rumor: {esperando_trio_count}/3", True, (251, 146, 60)
+    )
     surf.blit(t_rumor, t_rumor.get_rect(center=(ANCHO // 4 + 15, 27)))
 
     # Centro: Contador de tiempo
-    t_tiempo = f_sub.render(f"{int(tiempo)}s", True, COLOR_TINTA)
+    color_tiempo = (248, 113, 113) if tiempo <= 10 else (241, 245, 249)
+    t_tiempo = f_sub.render(f"{int(tiempo)}s", True, color_tiempo)
     surf.blit(t_tiempo, t_tiempo.get_rect(center=(ANCHO // 2, 27)))
 
     if apagon_timer > 0:
@@ -516,16 +574,17 @@ def dibujar_hud(surf, jugador, tiempo, esperando_trio_count, apagon_timer, nivel
         surf.blit(t_ap, t_ap.get_rect(center=(ANCHO // 2 + 78, 27)))
 
     # Lado derecho (subcentrado): Puntos
-    t_pts = f_ui.render(f"{jugador.dinero} / {meta_dinero} Pts", True, COLOR_VERDE)
+    t_pts = f_ui.render(
+        f"{jugador.dinero} / {meta_dinero} Pts", True, (74, 222, 128)
+    )
     surf.blit(t_pts, t_pts.get_rect(center=(ANCHO * 3 // 4 - 10, 27)))
 
     # Esquina derecha: Símbolos de alarma
     for i in range(MAX_FALTAS):
         fx, fy = ANCHO - 92 + i * 30, 27
-        color_foco = COLOR_ROJO if i < jugador.faltas else (175, 170, 165)
+        color_foco = (239, 68, 68) if i < jugador.faltas else (51, 65, 85)
         pygame.draw.circle(surf, color_foco, (fx, fy), 10)
-        pygame.draw.circle(surf, (255, 255, 255), (fx - 3, fy - 3), 2)
-        pygame.draw.circle(surf, COLOR_TINTA, (fx, fy), 10, 2)
+        pygame.draw.circle(surf, (203, 213, 225), (fx, fy), 10, 2)
 
 
 def _cargar_gif(nombre_archivo, max_ancho=888, max_alto=568):
