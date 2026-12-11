@@ -94,6 +94,9 @@ class ProfesorActividad(ProfesorBase):
 
     def _iniciar_minijuego(self, contexto):
         self.en_minijuego = True
+        sonidos = contexto.get("sonidos")
+        if sonidos is not None:
+            sonidos.reproducir("interaccion_profe")
         self.palabra_actual = random.choice(PALABRAS_ACTIVIDAD)
         self.indice_letra = 0
         self.timer_minijuego = DURACION_MINIJUEGO
@@ -111,6 +114,10 @@ class ProfesorActividad(ProfesorBase):
             and letra == self.palabra_actual[self.indice_letra]
         ):
             self.indice_letra += 1
+            if contexto is not None:
+                sonidos = contexto.get("sonidos")
+                if sonidos is not None:
+                    sonidos.reproducir("tecla_ok")
             if self.indice_letra == len(self.palabra_actual):
                 if contexto is None:
                     raise RuntimeError("Falta el contexto para finalizar la actividad")

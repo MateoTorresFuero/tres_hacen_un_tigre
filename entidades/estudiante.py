@@ -92,7 +92,7 @@ class Estudiante:
             "gorra": random.choice((None, None, None, ((58, 92, 145), (40, 65, 105)))),
         }
 
-    def actualizar(self, puerta_abierta, jugador=None):
+    def actualizar(self, puerta_abierta, jugador=None, contexto=None):
         if self.cooldown_puerta > 0:
             self.cooldown_puerta -= 1
         if self.en_tienda:
@@ -101,6 +101,9 @@ class Estudiante:
             self.timer_hablando -= 1
             if self.timer_hablando == 0 and not self.silenciado:
                 self.tiene_rumor = True
+                sonidos = contexto.get("sonidos") if contexto else None
+                if sonidos is not None:
+                    sonidos.reproducir("rumor_convencido")
             return
         if (
             self.escenario.puertas_aula
@@ -130,6 +133,9 @@ class Estudiante:
                     )
                     self.silenciado = False
                     self.cooldown_puerta = 180
+                    sonidos = contexto.get("sonidos") if contexto else None
+                    if sonidos is not None:
+                        sonidos.reproducir("puerta_aula")
                     return
         if self.yendo_a_tienda and not self.silenciado:
             self.fase_paso += 0.25

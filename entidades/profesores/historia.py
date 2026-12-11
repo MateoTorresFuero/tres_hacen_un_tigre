@@ -180,6 +180,9 @@ class ProfesorHistoria(ProfesorBase):
         self.timer_charla = DURACION_CHARLA
         self.frase_actual = random.choice(FRASES_HISTORIA)
         jugador.retenido = True
+        sonidos = contexto.get("sonidos")
+        if sonidos is not None:
+            sonidos.reproducir("interaccion_profe")
 
     def _terminar_charla(self, jugador):
         jugador.retenido = False

@@ -31,6 +31,7 @@ class Jugador:
         self.retenido = False
         self.direccion = 1
         self.fase_paso = 0.0
+        self.cd_sonido_escalera = 0
 
     def actualizar_modificador_velocidad(self):
         if self.timer_mod_velocidad > 0:
@@ -38,7 +39,9 @@ class Jugador:
             if self.timer_mod_velocidad == 0:
                 self.factor_velocidad = 1.0
 
-    def mover(self, teclas, puerta_abierta):
+    def mover(self, teclas, puerta_abierta, contexto=None):
+        if self.cd_sonido_escalera > 0:
+            self.cd_sonido_escalera -= 1
         if self.retenido:
             return
         if self.timer_actividad > 0:
@@ -51,6 +54,19 @@ class Jugador:
             self.timer_abriendo -= 1
             return
         if self.en_escalera:
+            if (
+                self.cd_sonido_escalera == 0
+                and (
+                    teclas[pygame.K_w]
+                    or teclas[pygame.K_UP]
+                    or teclas[pygame.K_s]
+                    or teclas[pygame.K_DOWN]
+                )
+            ):
+                sonidos = contexto.get("sonidos") if contexto else None
+                if sonidos is not None:
+                    sonidos.reproducir("paso_escalera")
+                self.cd_sonido_escalera = 15
             self.fase_paso += 0.24
             dy = self.destino_y - self.y
             if abs(dy) <= self.vel_escalera:

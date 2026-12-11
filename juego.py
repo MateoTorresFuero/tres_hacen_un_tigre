@@ -9,10 +9,12 @@ from config import (
 )
 from entidades.jugador import Jugador
 from niveles import NIVELES
+from sonidos import GestorSonidos
 
 
 class Partida:
     def __init__(self):
+        self.sonidos = GestorSonidos()
         self.nivel_actual = 1
         self.estrellas_por_nivel = {numero: 0 for numero in NIVELES}
         self.mejores_puntajes = {numero: 0 for numero in NIVELES}
@@ -76,6 +78,7 @@ class Partida:
             "registrar_falta": self._registrar_falta_profesor,
             "marcar_preaviso": self._marcar_preaviso,
             "mostrar_mensaje": self._mostrar_mensaje,
+            "sonidos": self.sonidos,
             "cd_luz": self.cd_luz,
             "hoja_usada": self.hoja_usada,
             "apagon_timer": self.apagon_timer,
@@ -91,6 +94,7 @@ class Partida:
     def _registrar_falta_profesor(self, profesor, estudiante, prefijo):
         jugador = self.jugador
         jugador.faltas += 1
+        self.sonidos.reproducir("alerta_falta")
         profesor.cd_falta = 90
         jugador.timer_hablando = 0
         jugador.timer_abriendo = 0
@@ -230,6 +234,7 @@ class Partida:
                             continue
                         self.jugador.timer_hablando = 120
                         estudiante.timer_hablando = 120
+                        self.sonidos.reproducir("rumor_murmullo")
                         break
             if evento.key == pygame.K_e:
                 puerta = self.escenario.puerta_bloqueada
@@ -250,6 +255,7 @@ class Partida:
                 ):
                     self.apagon_timer = 6 * FPS
                     self.cd_luz = 15 * FPS
+                    self.sonidos.reproducir("apagon_off")
                     self._mostrar_mensaje("¡APAGÓN! Profesores y cámara cegados 6s", 90)
                 elif (
                     hoja_curso is not None
@@ -335,16 +341,18 @@ class Partida:
             return False
         if self.apagon_timer > 0:
             self.apagon_timer -= 1
+            if self.apagon_timer == 0:
+                self.sonidos.reproducir("apagon_on")
         if self.cd_luz > 0:
             self.cd_luz -= 1
         jugador.actualizar_modificador_velocidad()
 
         if minijuego_al_iniciar:
+            contexto = self._contexto_profesores(self.apagon_timer > 0)
             for estudiante in self.estudiantes:
-                estudiante.actualizar(self.puerta_abierta, jugador)
+                estudiante.actualizar(self.puerta_abierta, jugador, contexto)
             if self.profesor_minijuego is None:
                 raise RuntimeError("Hay un minijuego activo sin profesor responsable")
-            contexto = self._contexto_profesores(self.apagon_timer > 0)
             self.profesor_minijuego.actualizar(contexto)
             if self.timer_mensaje > 0:
                 self.timer_mensaje -= 1
@@ -353,7 +361,11 @@ class Partida:
             return True
 
         era_abriendo = jugador.timer_abriendo > 0
-        jugador.mover(pygame.key.get_pressed(), self.puerta_abierta)
+        jugador.mover(
+            pygame.key.get_pressed(),
+            self.puerta_abierta,
+            self._contexto_profesores(self.apagon_timer > 0),
+        )
         puerta = self.escenario.puerta_bloqueada
         if (
             era_abriendo
@@ -367,13 +379,14 @@ class Partida:
                 and abs(jugador.x - puerta["x"]) < 55
             ):
                 self.puerta_abierta = True
+                self.sonidos.reproducir("puerta_abrir")
                 self._mostrar_mensaje("¡Puerta abierta! Ya puedes cruzar al Piso 3", 80)
-
-        for estudiante in self.estudiantes:
-            estudiante.actualizar(self.puerta_abierta, jugador)
 
         apagon_activo = self.apagon_timer > 0
         contexto = self._contexto_profesores(apagon_activo)
+        for estudiante in self.estudiantes:
+            estudiante.actualizar(self.puerta_abierta, jugador, contexto)
+
         for profesor in self.profesores:
             if profesor.fase_actualizacion == "antes_camara":
                 profesor.actualizar(contexto)
@@ -396,6 +409,7 @@ class Partida:
                 and camara.min_x <= jugador.x <= camara.max_x
             ):
                 jugador.faltas += 1
+                self.sonidos.reproducir("alerta_falta")
                 camara.cd_falta = 90
                 jugador.timer_hablando = 0
                 estudiante_hablando = next(

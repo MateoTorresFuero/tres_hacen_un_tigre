@@ -99,6 +99,9 @@ class ProfesorPokemon(ProfesorBase):
             ):
                 self.estado = "PERSECUCION"
                 self.timer_persecucion = 8 * FPS
+                sonidos = contexto.get("sonidos")
+                if sonidos is not None:
+                    sonidos.reproducir("pokemon_persecucion")
             return
 
         self._perseguir(jugador, contexto)
@@ -221,6 +224,9 @@ class ProfesorPokemon(ProfesorBase):
         self.en_minijuego = True
         self.fase_actual = 1
         self._configurar_fase()
+        sonidos = contexto.get("sonidos")
+        if sonidos is not None:
+            sonidos.reproducir("pokeball_lanzar")
         partida = contexto["partida"]
         partida.minijuego_activo = True
         partida.profesor_minijuego = self
@@ -250,6 +256,10 @@ class ProfesorPokemon(ProfesorBase):
         inicio_zona = (1 - self.ancho_zona) / 2
         fin_zona = (1 + self.ancho_zona) / 2
         if inicio_zona <= self.cursor <= fin_zona:
+            if contexto is not None:
+                sonidos = contexto.get("sonidos")
+                if sonidos is not None:
+                    sonidos.reproducir("tecla_ok")
             if self.fase_actual == 3:
                 self._finalizar_minijuego(contexto, escapado=True)
             else:
@@ -276,6 +286,9 @@ class ProfesorPokemon(ProfesorBase):
             mensaje = "¡Escapaste de la Pokéball!"
         else:
             jugador.faltas += 1
+            sonidos = contexto.get("sonidos")
+            if sonidos is not None:
+                sonidos.reproducir("alerta_falta")
             mensaje = "¡Te atrapó la Pokéball! (+1 Falta)"
             if jugador.faltas >= MAX_FALTAS:
                 partida.estado = "DERROTA"
