@@ -1,9 +1,10 @@
 import pygame
 import sys
 
+import portada
 import ui
 from config import (
-    ANCHO, COLOR_AMBAR, COLOR_JUGADOR, COLOR_ROJO,
+    ANCHO, COLOR_AMBAR, COLOR_ROJO,
     COLOR_VERDE, FPS, MAX_FALTAS,
 )
 from entidades.jugador import Jugador
@@ -13,6 +14,11 @@ from niveles import NIVELES
 class Partida:
     def __init__(self):
         self.nivel_actual = 1
+        self.estrellas_por_nivel = {numero: 0 for numero in NIVELES}
+        self.mejores_puntajes = {numero: 0 for numero in NIVELES}
+        self.nivel_seleccionado_menu = 1
+        self.mostrar_controles = False
+        self.tick_menu = 0
         self._cargar_nivel(self.nivel_actual)
         self.estado = "MENU"
 
@@ -77,16 +83,83 @@ class Partida:
         if estudiante:
             estudiante.silenciado = True
             estudiante.timer_hablando = 0
-        self.pillado_pos = (jugador.x, jugador.y - 75)
+        self.pillado_pos = (jugador.x, jugador.y - 96)
         self.timer_pillado = 70
         self._mostrar_mensaje(f"{prefijo} ({jugador.faltas}/{MAX_FALTAS})", 100)
         if jugador.faltas >= MAX_FALTAS:
             self.estado = "DERROTA"
 
+    def _registrar_progreso_nivel(self):
+        puntaje = self.jugador.dinero + max(0, int(self.tiempo))
+        estrellas = 3
+        if self.jugador.faltas == 0:
+            estrellas += 1
+        if self.tiempo >= self.config_nivel["duracion"] * 0.25:
+            estrellas += 1
+        estrellas = min(5, estrellas)
+
+        if puntaje > self.mejores_puntajes[self.nivel_actual]:
+            self.mejores_puntajes[self.nivel_actual] = puntaje
+        if estrellas > self.estrellas_por_nivel[self.nivel_actual]:
+            self.estrellas_por_nivel[self.nivel_actual] = estrellas
+
+    def _manejar_evento_menu(self, evento):
+        if evento.type == pygame.MOUSEBUTTONDOWN and evento.button == 1:
+            if self.mostrar_controles:
+                self.mostrar_controles = False
+                return
+            if portada.rect_boton_controles().collidepoint(evento.pos):
+                self.mostrar_controles = True
+                return
+            nivel = portada.obtener_nivel_en_posicion(evento.pos)
+            if nivel is not None:
+                self.nivel_seleccionado_menu = nivel
+                self._cargar_nivel(nivel)
+            return
+
+        if evento.type != pygame.KEYDOWN:
+            return
+
+        if self.mostrar_controles:
+            if evento.key in (pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_SPACE):
+                self.mostrar_controles = False
+            return
+
+        teclas_numero = {
+            pygame.K_1: 1,
+            pygame.K_2: 2,
+            pygame.K_3: 3,
+            pygame.K_4: 4,
+            pygame.K_5: 5,
+        }
+        if evento.key in teclas_numero and teclas_numero[evento.key] in NIVELES:
+            nivel = teclas_numero[evento.key]
+            self.nivel_seleccionado_menu = nivel
+            self._cargar_nivel(nivel)
+        elif evento.key in (pygame.K_LEFT, pygame.K_a, pygame.K_DOWN, pygame.K_s):
+            self.nivel_seleccionado_menu = (
+                len(NIVELES)
+                if self.nivel_seleccionado_menu == 1
+                else self.nivel_seleccionado_menu - 1
+            )
+        elif evento.key in (pygame.K_RIGHT, pygame.K_d, pygame.K_UP, pygame.K_w):
+            self.nivel_seleccionado_menu = (
+                1
+                if self.nivel_seleccionado_menu == len(NIVELES)
+                else self.nivel_seleccionado_menu + 1
+            )
+        elif evento.key in (pygame.K_RETURN, pygame.K_SPACE):
+            self._cargar_nivel(self.nivel_seleccionado_menu)
+        elif evento.key in (pygame.K_c, pygame.K_h):
+            self.mostrar_controles = True
+
     def _manejar_evento(self, evento):
         if evento.type == pygame.QUIT:
             pygame.quit()
             sys.exit()
+        if self.estado == "MENU":
+            self._manejar_evento_menu(evento)
+            return
         if evento.type != pygame.KEYDOWN:
             return
 
@@ -97,14 +170,25 @@ class Partida:
             self.profesor_minijuego.manejar_evento(evento, contexto)
             return
 
-        if self.estado == "MENU" and evento.key in (pygame.K_RETURN, pygame.K_SPACE):
-            self.estado = "JUGANDO"
-        elif self.estado == "NIVEL_COMPLETADO" and evento.key in (pygame.K_RETURN, pygame.K_SPACE):
+        if self.estado == "JUGANDO" and evento.key == pygame.K_ESCAPE:
+            self.estado = "MENU"
+            return
+
+        if self.estado == "NIVEL_COMPLETADO" and evento.key in (pygame.K_RETURN, pygame.K_SPACE):
             self._cargar_nivel(self.nivel_actual + 1)
+        elif self.estado == "NIVEL_COMPLETADO" and evento.key in (pygame.K_m, pygame.K_ESCAPE):
+            self.nivel_seleccionado_menu = min(len(NIVELES), self.nivel_actual + 1)
+            self.estado = "MENU"
         elif self.estado == "DERROTA" and evento.key == pygame.K_r:
             self._cargar_nivel(self.nivel_actual)
+        elif self.estado == "DERROTA" and evento.key in (pygame.K_m, pygame.K_ESCAPE):
+            self.nivel_seleccionado_menu = self.nivel_actual
+            self.estado = "MENU"
         elif self.estado == "VICTORIA" and evento.key == pygame.K_r:
             self._cargar_nivel(1)
+            self.estado = "MENU"
+        elif self.estado == "VICTORIA" and evento.key in (pygame.K_m, pygame.K_ESCAPE, pygame.K_RETURN, pygame.K_SPACE):
+            self.nivel_seleccionado_menu = 1
             self.estado = "MENU"
         elif (
             self.estado == "JUGANDO"
@@ -176,23 +260,19 @@ class Partida:
 
     def _dibujar_estado(self):
         if self.estado == "MENU":
-            ui.pantalla_mensaje(
-                "¿ERA IMPRESO?! — 3 PISOS",
-                "Tres personas hacen un tigre",
-                COLOR_JUGADOR,
-                [
-                    "Muévete con [A / D], usa escaleras con [W / S] y da el rumor con [ESPACIO].",
-                    "Cuando 3 alumnos crean el rumor, bajarán juntos a tu tienda (+10 Pts).",
-                    "",
-                    "¡CUIDADO! Hacer ruido frente a un Profesor o la Cámara da FALTAS (3 = pierdes).",
-                    "En el Nivel 3, el PROFE ACT. te desafía a escribir una palabra.",
-                    "",
-                    "OBJETOS [E]: Puerta (Piso 2) | Caja Eléctrica (Piso 1) | Hoja (Piso 3).",
-                    f"Meta: Junta {self.config_nivel['meta_dinero']} Pts antes de que acaben los {self.config_nivel['duracion']}s.",
-                    "",
-                    "Presiona [ENTER] o [ESPACIO] para comenzar",
-                ],
+            self.tick_menu += 1
+            portada.dibujar_portada(
+                ui.pantalla,
+                NIVELES,
+                sum(self.mejores_puntajes.values()),
+                self.estrellas_por_nivel,
+                self.mejores_puntajes,
+                self.nivel_seleccionado_menu,
+                pygame.mouse.get_pos(),
+                self.mostrar_controles,
+                self.tick_menu,
             )
+            pygame.display.flip()
         elif self.estado == "NIVEL_COMPLETADO":
             siguiente = NIVELES[self.nivel_actual + 1]
             ui.pantalla_mensaje(
@@ -202,19 +282,19 @@ class Partida:
                 [
                     f"El siguiente es {siguiente['nombre']}.",
                     "",
-                    "Presiona [ENTER] o [ESPACIO] para continuar",
+                    "Presiona [ENTER] o [ESPACIO] para continuar | [M] Mapa",
                 ],
             )
         elif self.estado == "VICTORIA":
             ui.pantalla_mensaje(
                 "VICTORIA",
-                "¡Completaste los 4 niveles!",
+                f"¡Completaste los {len(NIVELES)} niveles!",
                 COLOR_VERDE,
                 [
                     f"Nivel superado: {self.config_nivel['nombre']}.",
                     f"Puntos: {self.jugador.dinero} Pts con {self.jugador.faltas}/{MAX_FALTAS} faltas.",
                     "",
-                    "Presiona [R] para volver al Nivel 1",
+                    "Presiona [ENTER] o [M] para volver al mapa | [R] Reiniciar",
                 ],
             )
         elif self.estado == "DERROTA":
@@ -222,7 +302,11 @@ class Partida:
                 "¡TIENDA CLAUSURADA!",
                 "Acumulaste 3 faltas o se acabó el tiempo.",
                 COLOR_ROJO,
-                [f"Puntos: {self.jugador.dinero} Pts | Faltas: {self.jugador.faltas}/{MAX_FALTAS}", "", "Presiona [R] para reintentar"],
+                [
+                    f"Puntos: {self.jugador.dinero} Pts | Faltas: {self.jugador.faltas}/{MAX_FALTAS}",
+                    "",
+                    "Presiona [R] para reintentar | [M] Volver al mapa",
+                ],
             )
 
     def _actualizar(self):
@@ -304,7 +388,7 @@ class Partida:
                 if estudiante_hablando:
                     estudiante_hablando.silenciado = True
                     estudiante_hablando.timer_hablando = 0
-                self.pillado_pos = (jugador.x, jugador.y - 75)
+                self.pillado_pos = (jugador.x, jugador.y - 96)
                 self.timer_pillado = 70
                 self._mostrar_mensaje(
                     f"¡CÁMARA! Te grabó diciendo el rumor ({jugador.faltas}/{MAX_FALTAS})",
@@ -343,6 +427,7 @@ class Partida:
                 estudiante.ya_cobrado = True
             self._mostrar_mensaje("¡Los 3 imprimieron juntos! +10 Pts", 90)
             if jugador.dinero >= self.config_nivel["meta_dinero"]:
+                self._registrar_progreso_nivel()
                 self.estado = (
                     "VICTORIA"
                     if self.nivel_actual == len(NIVELES)

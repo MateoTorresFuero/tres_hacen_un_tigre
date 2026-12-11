@@ -4,6 +4,7 @@ import pygame
 
 import ui
 from config import ANCHO
+from entidades.personajes_gfx import dibujar_personaje
 from entidades.profesores.base import ProfesorBase
 from escenarios import ESCENARIO_PABELLON_CENTRAL
 
@@ -38,6 +39,8 @@ class ProfesorHistoria(ProfesorBase):
         self.timer_charla = 0
         self.cooldown_inmunidad = 0
         self.frase_actual = ""
+        self.fase_paso = 0.0
+        self.direccion = 1 if self.vx >= 0 else -1
 
     def actualizar(self, contexto):
         jugador = contexto["jugador"]
@@ -45,6 +48,7 @@ class ProfesorHistoria(ProfesorBase):
             self.cooldown_inmunidad -= 1
 
         if self.timer_charla > 0:
+            self.direccion = 1 if jugador.x >= self.x else -1
             self.timer_charla -= 1
             if self.timer_charla == 0:
                 self._terminar_charla(jugador)
@@ -55,10 +59,13 @@ class ProfesorHistoria(ProfesorBase):
             return
 
         if self.en_escalera:
+            self.fase_paso += 0.22
             self._subir_bajar()
             return
 
+        self.fase_paso += 0.14
         self._patrullar(contexto)
+        self.direccion = 1 if self.vx >= 0 else -1
         self._intentar_interceptar(contexto)
 
     def _subir_bajar(self):
@@ -208,14 +215,27 @@ class ProfesorHistoria(ProfesorBase):
         return lineas
 
     def dibujar(self, surf, contexto):
-        pygame.draw.rect(
-            surf, COLOR_HISTORIA,
-            (self.x - 15, self.y - 46, 30, 46), border_radius=5,
+        dibujar_personaje(
+            surf,
+            self.x,
+            self.y,
+            escala=1.08,
+            direccion=self.direccion,
+            fase_paso=0.0 if (contexto["apagon_activo"] or self.timer_charla > 0) else self.fase_paso,
+            piel=(232, 192, 158),
+            color_pelo=(158, 146, 134),
+            estilo_pelo="despeinado",
+            color_camisa=COLOR_HISTORIA,
+            color_camisa_sec=(235, 224, 198),
+            tipo_torso="saco",
+            color_pantalon=(72, 58, 46),
+            lentes="redondos",
+            vello_facial="barba",
+            expresion="hablando" if self.timer_charla > 0 else "normal",
+            accesorio_mano="libro",
         )
-        pygame.draw.circle(surf, COLOR_HISTORIA, (int(self.x), int(self.y) - 56), 12)
-        pygame.draw.circle(surf, (30, 40, 65), (int(self.x), int(self.y) - 56), 12, 2)
         etiqueta = ui.f_peq.render("PROFE HISTORIA", True, COLOR_HISTORIA)
-        surf.blit(etiqueta, (self.x - etiqueta.get_width() // 2, self.y - 82))
+        surf.blit(etiqueta, (self.x - etiqueta.get_width() // 2, self.y - 84))
 
         if contexto["apagon_activo"]:
             texto = ui.f_peq.render("?!", True, (255, 220, 80))

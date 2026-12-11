@@ -5,7 +5,38 @@ import ui
 from config import (
     COLOR_ESTUDIANTE, COLOR_RUMOR, COLOR_SILENCIADO, COLOR_TINTA,
 )
+from entidades.personajes_gfx import dibujar_personaje
 from escenarios import ESCENARIO_PABELLON_CENTRAL
+
+
+PIELES = (
+    (246, 212, 180),
+    (234, 190, 152),
+    (212, 162, 122),
+    (176, 124, 88),
+)
+COLORES_PELO = (
+    (36, 28, 26),
+    (74, 48, 32),
+    (124, 78, 44),
+    (178, 134, 68),
+)
+ESTILOS_PELO = ("corto", "despeinado", "flequillo", "coleta", "rizado")
+ROPA_ESTUDIANTES = (
+    (72, 118, 158),
+    (82, 142, 108),
+    (154, 78, 92),
+    (112, 122, 138),
+    (175, 132, 68),
+    (96, 92, 146),
+)
+MOCHILAS = (
+    (58, 72, 96),
+    (148, 64, 58),
+    (68, 112, 82),
+    (110, 88, 66),
+    None,
+)
 
 
 class Estudiante:
@@ -48,6 +79,18 @@ class Estudiante:
             ),
         )
         self.tienda_x = random.randint(*rango_x)
+        self.fase_paso = random.uniform(0.0, 6.28)
+        self.apariencia = {
+            "piel": random.choice(PIELES),
+            "color_pelo": random.choice(COLORES_PELO),
+            "estilo_pelo": random.choice(ESTILOS_PELO),
+            "color_camisa": random.choice(ROPA_ESTUDIANTES),
+            "tipo_torso": random.choice(("polera", "camisa")),
+            "color_pantalon": random.choice(((45, 56, 78), (58, 54, 52), (72, 82, 94))),
+            "mochila": random.choice(MOCHILAS),
+            "lentes": random.choice((None, None, None, "rect", "redondos")),
+            "gorra": random.choice((None, None, None, ((58, 92, 145), (40, 65, 105)))),
+        }
 
     def actualizar(self, puerta_abierta, jugador=None):
         if self.cooldown_puerta > 0:
@@ -89,6 +132,7 @@ class Estudiante:
                     self.cooldown_puerta = 180
                     return
         if self.yendo_a_tienda and not self.silenciado:
+            self.fase_paso += 0.25
             if self.en_escalera:
                 dy = self.destino_y - self.y
                 if abs(dy) <= self.vel_escalera:
@@ -108,6 +152,8 @@ class Estudiante:
                 if escalera_objetivo is None:
                     return
                 dx = escalera_objetivo["x"] - self.x
+                if dx != 0:
+                    self.direccion = 1 if dx > 0 else -1
                 if abs(dx) <= self.vel_tienda:
                     self.x = escalera_objetivo["x"]
                     self.en_escalera = True
@@ -117,6 +163,8 @@ class Estudiante:
                     self.x += self.vel_tienda if dx > 0 else -self.vel_tienda
             else:
                 dx = self.tienda_x - self.x
+                if dx != 0:
+                    self.direccion = 1 if dx > 0 else -1
                 if abs(dx) <= self.vel_tienda:
                     self.x = self.tienda_x
                     self.en_tienda = True
@@ -124,6 +172,7 @@ class Estudiante:
                     self.x += self.vel_tienda if dx > 0 else -self.vel_tienda
             return
 
+        self.fase_paso += 0.14
         self.x += self.vx
         min_x, max_x = self.escenario.limites_movimiento_estudiantes[self.piso]
         min_x_normal, max_x_normal = min_x, max_x
@@ -166,21 +215,48 @@ class Estudiante:
             self.direccion = 1 if self.vx > 0 else -1
 
     def dibujar(self, surf):
+        ap = self.apariencia
         if self.silenciado:
-            color = COLOR_SILENCIADO
+            color_camisa = COLOR_SILENCIADO
+            color_pantalon = (55, 55, 62)
+            expresion = "triste"
         elif self.tiene_rumor:
-            color = COLOR_RUMOR
+            color_camisa = COLOR_RUMOR
+            color_pantalon = ap["color_pantalon"]
+            expresion = "feliz"
+        elif self.timer_hablando > 0:
+            color_camisa = ap["color_camisa"]
+            color_pantalon = ap["color_pantalon"]
+            expresion = "hablando"
         else:
-            color = COLOR_ESTUDIANTE
-        pygame.draw.rect(surf, color, (self.x - 12, self.y - 36, 24, 36), border_radius=4)
-        pygame.draw.circle(surf, color, (int(self.x), int(self.y) - 45), 10)
-        pygame.draw.circle(surf, COLOR_TINTA, (int(self.x), int(self.y) - 45), 10, 2)
+            color_camisa = ap["color_camisa"]
+            color_pantalon = ap["color_pantalon"]
+            expresion = "normal"
+
+        dibujar_personaje(
+            surf,
+            self.x,
+            self.y,
+            escala=0.90,
+            direccion=self.direccion,
+            fase_paso=0.0 if (self.en_tienda or self.timer_hablando > 0) else self.fase_paso,
+            piel=ap["piel"],
+            color_pelo=ap["color_pelo"],
+            estilo_pelo=ap["estilo_pelo"],
+            color_camisa=color_camisa,
+            tipo_torso=ap["tipo_torso"],
+            color_pantalon=color_pantalon,
+            mochila=ap["mochila"],
+            lentes=ap["lentes"],
+            gorra=ap["gorra"],
+            expresion=expresion,
+            accesorio_mano="folleto" if (self.tiene_rumor and not self.silenciado) else None,
+            brillo_rumor=self.tiene_rumor and not self.silenciado,
+        )
+
         if self.silenciado:
-            t_x = ui.f_peq.render("X", True, (255, 100, 100))
-            surf.blit(t_x, (self.x - t_x.get_width() // 2, self.y - 26))
-        elif self.tiene_rumor:
-            pygame.draw.rect(surf, (255, 210, 90), (self.x + 8, self.y - 26, 10, 14))
-            pygame.draw.rect(surf, COLOR_TINTA, (self.x + 8, self.y - 26, 10, 14), 1)
+            t_x = ui.f_peq.render("X", True, (255, 95, 95))
+            surf.blit(t_x, (self.x - t_x.get_width() // 2, self.y - 68))
         elif self.timer_hablando > 0:
             t_esc = ui.f_peq.render("...", True, COLOR_TINTA)
             surf.blit(t_esc, (self.x - t_esc.get_width() // 2, self.y - 72))

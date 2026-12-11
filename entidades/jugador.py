@@ -5,6 +5,7 @@ from config import (
     ANCHO, COLOR_AMBAR, COLOR_JUGADOR, COLOR_PROFE_ACT, COLOR_TINTA,
     COLOR_VERDE,
 )
+from entidades.personajes_gfx import dibujar_personaje
 from escenarios import ESCENARIO_PABELLON_CENTRAL
 
 
@@ -27,6 +28,8 @@ class Jugador:
         self.timer_abriendo = 0
         self.timer_actividad = 0
         self.retenido = False
+        self.direccion = 1
+        self.fase_paso = 0.0
 
     def actualizar_modificador_velocidad(self):
         if self.timer_mod_velocidad > 0:
@@ -47,6 +50,7 @@ class Jugador:
             self.timer_abriendo -= 1
             return
         if self.en_escalera:
+            self.fase_paso += 0.24
             dy = self.destino_y - self.y
             if abs(dy) <= self.vel_escalera:
                 self.y = self.destino_y
@@ -59,10 +63,16 @@ class Jugador:
 
         nx = self.x
         velocidad = self.vel * self.factor_velocidad
+        moviendose = False
         if teclas[pygame.K_a] or teclas[pygame.K_LEFT]:
             nx -= velocidad
+            self.direccion = -1
+            moviendose = True
         if teclas[pygame.K_d] or teclas[pygame.K_RIGHT]:
             nx += velocidad
+            self.direccion = 1
+            moviendose = True
+        self.fase_paso = (self.fase_paso + 0.25) if moviendose else 0.0
         min_x, max_x = self.escenario.limites_piso[self.piso]
         nx = max(min_x, min(max_x, nx))
 
@@ -101,11 +111,28 @@ class Jugador:
                     break
 
     def dibujar(self, surf):
-        pygame.draw.rect(surf, COLOR_JUGADOR, (self.x - 14, self.y - 42, 28, 42), border_radius=5)
-        pygame.draw.circle(surf, COLOR_JUGADOR, (int(self.x), int(self.y) - 52), 11)
-        pygame.draw.circle(surf, COLOR_TINTA, (int(self.x), int(self.y) - 52), 11, 2)
-        t = ui.f_peq.render("TÚ", True, (255, 255, 255))
-        surf.blit(t, (self.x - t.get_width() // 2, self.y - 30))
+        expresion = "hablando" if self.timer_hablando > 0 else "normal"
+        dibujar_personaje(
+            surf,
+            self.x,
+            self.y,
+            escala=1.02,
+            direccion=self.direccion,
+            fase_paso=self.fase_paso,
+            piel=(238, 196, 158),
+            color_pelo=(42, 30, 26),
+            estilo_pelo="despeinado",
+            color_camisa=COLOR_JUGADOR,
+            color_camisa_sec=(220, 236, 252),
+            tipo_torso="polera",
+            color_pantalon=(38, 52, 78),
+            color_zapatos=(44, 38, 36),
+            mochila=(165, 110, 58),
+            expresion=expresion,
+            accesorio_mano="folleto" if self.timer_hablando > 0 else None,
+        )
+        t = ui.f_peq.render("TÚ", True, COLOR_JUGADOR)
+        surf.blit(t, (self.x - t.get_width() // 2, self.y - 76))
 
         if self.timer_hablando > 0:
             t_msg = ui.f_peq.render(

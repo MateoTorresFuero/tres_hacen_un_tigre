@@ -6,6 +6,7 @@ from config import (
     ANCHO, COLOR_AMBAR, COLOR_PROFE, COLOR_TINTA, COLOR_VISION_CERCA,
     COLOR_VISION_LEJOS, DISTANCIA_FALTA,
 )
+from entidades.personajes_gfx import dibujar_personaje
 from entidades.profesores.base import ProfesorBase
 from escenarios import ESCENARIO_PABELLON_CENTRAL
 
@@ -19,6 +20,7 @@ class ProfesorPatrulla(ProfesorBase):
         self.vx = random.choice([-1.2, 1.2])
         self.cd_falta = 0
         self.en_alerta = False
+        self.fase_paso = 0.0
 
     def actualizar(self, contexto):
         jugador = contexto["jugador"]
@@ -66,6 +68,7 @@ class ProfesorPatrulla(ProfesorBase):
         if apagon_activo:
             self.en_alerta = False
             return
+        self.fase_paso += 0.18 if self.en_alerta else 0.14
         velocidad = self.vx * 1.35 if self.en_alerta else self.vx
         siguiente_x = self.x + velocidad
         min_x, max_x = self.min_x, self.max_x
@@ -115,11 +118,27 @@ class ProfesorPatrulla(ProfesorBase):
                 s_cerca = pygame.Surface((ancho_cerca, 75), pygame.SRCALPHA)
                 s_cerca.fill(COLOR_VISION_CERCA)
                 surf.blit(s_cerca, (x_cerca_ini, self.y - 72))
-        pygame.draw.rect(surf, COLOR_PROFE, (self.x - 15, self.y - 46, 30, 46), border_radius=5)
-        pygame.draw.circle(surf, COLOR_PROFE, (int(self.x), int(self.y) - 56), 12)
-        pygame.draw.circle(surf, COLOR_TINTA, (int(self.x), int(self.y) - 56), 12, 2)
+        dibujar_personaje(
+            surf,
+            self.x,
+            self.y,
+            escala=1.08,
+            direccion=1 if self.vx >= 0 else -1,
+            fase_paso=0.0 if apagon_activo else self.fase_paso,
+            piel=(236, 198, 166),
+            color_pelo=(150, 152, 160),
+            estilo_pelo="calvo_lados",
+            color_camisa=COLOR_PROFE,
+            color_camisa_sec=(245, 245, 248),
+            tipo_torso="saco",
+            color_pantalon=(42, 38, 56),
+            lentes="rect",
+            vello_facial="bigote",
+            expresion="alerta" if self.en_alerta else "normal",
+            accesorio_mano="carpeta",
+        )
         t = ui.f_peq.render("PROFE", True, COLOR_PROFE)
-        surf.blit(t, (self.x - t.get_width() // 2, self.y - 82))
+        surf.blit(t, (self.x - t.get_width() // 2, self.y - 84))
         if apagon_activo:
             t_ap = ui.f_peq.render("?!", True, (255, 220, 80))
             surf.blit(t_ap, (self.x - t_ap.get_width() // 2, self.y - 102))

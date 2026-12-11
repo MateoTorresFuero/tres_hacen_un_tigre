@@ -5,6 +5,7 @@ import ui
 from config import (
     ALTO, ANCHO, COLOR_PROFE_ACT, COLOR_TINTA, COLOR_VERDE, FPS,
 )
+from entidades.personajes_gfx import dibujar_personaje
 from entidades.profesores.base import ProfesorBase
 from escenarios import ESCENARIO_PABELLON_CENTRAL
 
@@ -34,6 +35,7 @@ class ProfesorActividad(ProfesorBase):
         self.palabra_actual = ""
         self.indice_letra = 0
         self.timer_minijuego = 0
+        self.fase_paso = 0.0
 
     def actualizar(self, contexto):
         if self.cd_actividad > 0:
@@ -67,6 +69,7 @@ class ProfesorActividad(ProfesorBase):
             else:
                 min_x = max(min_x, puerta["x"] + margen)
         siguiente_x = self.x + self.vx
+        self.fase_paso += 0.14
         if siguiente_x <= min_x:
             self.x = min_x
             self.vx = abs(self.vx)
@@ -134,11 +137,27 @@ class ProfesorActividad(ProfesorBase):
         contexto["mostrar_mensaje"](mensaje, 120)
 
     def dibujar(self, surf, contexto):
-        pygame.draw.rect(surf, COLOR_PROFE_ACT, (self.x - 15, self.y - 46, 30, 46), border_radius=5)
-        pygame.draw.circle(surf, COLOR_PROFE_ACT, (int(self.x), int(self.y) - 56), 12)
-        pygame.draw.circle(surf, COLOR_TINTA, (int(self.x), int(self.y) - 56), 12, 2)
+        dibujar_personaje(
+            surf,
+            self.x,
+            self.y,
+            escala=1.06,
+            direccion=1 if self.vx >= 0 else -1,
+            fase_paso=0.0 if (contexto["apagon_activo"] or self.en_minijuego) else self.fase_paso,
+            piel=(224, 184, 150),
+            color_pelo=(22, 20, 26),
+            estilo_pelo="melena_lacia",
+            color_camisa=(38, 40, 46),
+            color_camisa_sec=(96, 102, 114),
+            tipo_torso="polo_largo",
+            color_pantalon=(62, 108, 174),
+            lentes="rect",
+            expresion="hablando" if self.en_minijuego else "feliz",
+            accesorio_mano="portapapeles",
+            rostro_frontal=True,
+        )
         t = ui.f_peq.render("PROFE ACT.", True, COLOR_PROFE_ACT)
-        surf.blit(t, (self.x - t.get_width() // 2, self.y - 82))
+        surf.blit(t, (self.x - t.get_width() // 2, self.y - 84))
 
     def dibujar_minijuego(self, surf):
         ancho_panel, alto_panel = 600, 205

@@ -6,6 +6,7 @@ import ui
 from config import (
     ALTO, ANCHO, COLOR_TINTA, COLOR_VERDE, FPS, MAX_FALTAS,
 )
+from entidades.personajes_gfx import dibujar_personaje
 from entidades.profesores.base import ProfesorBase
 from escenarios import ESCENARIO_PABELLON_CENTRAL
 
@@ -55,6 +56,8 @@ class ProfesorPokemon(ProfesorBase):
         self.direccion_cursor = 1
         self.ancho_zona = CONFIGURACION_FASES[1][0]
         self.velocidad_cursor = CONFIGURACION_FASES[1][1]
+        self.fase_paso = 0.0
+        self.direccion = 1 if self.vx >= 0 else -1
 
     def actualizar(self, contexto):
         if self.en_minijuego:
@@ -148,6 +151,7 @@ class ProfesorPokemon(ProfesorBase):
         return min_x, max_x
 
     def _patrullar(self, contexto):
+        self.fase_paso += 0.16
         min_x, max_x = self._limites_piso(contexto)
         siguiente_x = self.x + self.vx
         if siguiente_x <= min_x:
@@ -158,11 +162,15 @@ class ProfesorPokemon(ProfesorBase):
             self.vx = -1.4
         else:
             self.x = siguiente_x
+        self.direccion = 1 if self.vx >= 0 else -1
 
     def _mover_hacia_x(self, x_objetivo, velocidad, contexto):
         min_x, max_x = self._limites_piso(contexto)
         x_objetivo = max(min_x, min(max_x, x_objetivo))
         dx = x_objetivo - self.x
+        if dx != 0:
+            self.direccion = 1 if dx > 0 else -1
+        self.fase_paso += 0.26
         if abs(dx) <= velocidad:
             self.x = x_objetivo
             return True
@@ -200,6 +208,7 @@ class ProfesorPokemon(ProfesorBase):
             self.destino_y = self.escenario.obtener_y_piso(destino)
 
     def _mover_escalera(self):
+        self.fase_paso += 0.22
         dy = self.destino_y - self.y
         if abs(dy) <= 2.0:
             self.y = self.destino_y
@@ -273,26 +282,26 @@ class ProfesorPokemon(ProfesorBase):
         contexto["mostrar_mensaje"](mensaje, 120)
 
     def dibujar(self, surf, contexto):
-        pygame.draw.rect(
-            surf, COLOR_POKEMON, (self.x - 15, self.y - 46, 30, 46),
-            border_radius=5,
+        dibujar_personaje(
+            surf,
+            self.x,
+            self.y,
+            escala=1.08,
+            direccion=self.direccion,
+            fase_paso=0.0 if (contexto["apagon_activo"] or self.en_minijuego) else self.fase_paso,
+            piel=(236, 196, 160),
+            color_pelo=(30, 32, 38),
+            estilo_pelo="corto",
+            color_camisa=COLOR_POKEMON,
+            color_camisa_sec=COLOR_BLANCO,
+            tipo_torso="chaqueta",
+            color_pantalon=(44, 72, 138),
+            gorra=(COLOR_POKEMON, COLOR_BLANCO),
+            expresion="alerta" if self.estado == "PERSECUCION" else "normal",
+            accesorio_mano="pokeball",
         )
-        pygame.draw.rect(
-            surf, COLOR_BLANCO, (self.x - 15, self.y - 29, 30, 7),
-        )
-        pygame.draw.circle(surf, COLOR_POKEMON, (int(self.x), int(self.y) - 56), 12)
-        pygame.draw.circle(surf, COLOR_TINTA, (int(self.x), int(self.y) - 56), 12, 2)
         etiqueta = ui.f_peq.render("PROFE POKÉMON", True, COLOR_POKEMON)
-        surf.blit(etiqueta, (self.x - etiqueta.get_width() // 2, self.y - 82))
-
-        pokeball_x, pokeball_y = int(self.x) + 25, int(self.y) - 39
-        pygame.draw.circle(surf, COLOR_POKEMON, (pokeball_x, pokeball_y), 10)
-        pygame.draw.line(
-            surf, COLOR_BLANCO, (pokeball_x - 9, pokeball_y),
-            (pokeball_x + 9, pokeball_y), 4,
-        )
-        pygame.draw.circle(surf, COLOR_BLANCO, (pokeball_x, pokeball_y), 4)
-        pygame.draw.circle(surf, COLOR_TINTA, (pokeball_x, pokeball_y), 10, 2)
+        surf.blit(etiqueta, (self.x - etiqueta.get_width() // 2, self.y - 84))
 
         if contexto["apagon_activo"]:
             confusion = ui.f_peq.render("?!", True, (255, 220, 80))
