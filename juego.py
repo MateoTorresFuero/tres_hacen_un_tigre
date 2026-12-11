@@ -19,8 +19,22 @@ class Partida:
         self.nivel_seleccionado_menu = 1
         self.mostrar_controles = False
         self.tick_menu = 0
+        self._estado_audio = None
         self._cargar_nivel(self.nivel_actual)
         self.estado = "MENU"
+
+    def _sincronizar_audio_estado(self):
+        if self.estado == self._estado_audio:
+            return
+        self._estado_audio = self.estado
+        if self.estado in ("VICTORIA", "NIVEL_COMPLETADO"):
+            ui.precargar_gif("victoria.gif")
+            ui.reproducir_audio_estado("victoria.mp3", loop=True)
+        elif self.estado == "DERROTA":
+            ui.precargar_gif("derrota.gif")
+            ui.reproducir_audio_estado("derrota.wav", loop=True)
+        else:
+            ui.detener_audio_estado()
 
     def _cargar_nivel(self, numero):
         self.nivel_actual = numero
@@ -284,6 +298,7 @@ class Partida:
                     "",
                     "Presiona [ENTER] o [ESPACIO] para continuar | [M] Mapa",
                 ],
+                gif_nombre="victoria.gif",
             )
         elif self.estado == "VICTORIA":
             ui.pantalla_mensaje(
@@ -296,6 +311,7 @@ class Partida:
                     "",
                     "Presiona [ENTER] o [M] para volver al mapa | [R] Reiniciar",
                 ],
+                gif_nombre="victoria.gif",
             )
         elif self.estado == "DERROTA":
             ui.pantalla_mensaje(
@@ -307,6 +323,7 @@ class Partida:
                     "",
                     "Presiona [R] para reintentar | [M] Volver al mapa",
                 ],
+                gif_nombre="derrota.gif",
             )
 
     def _actualizar(self):
@@ -485,11 +502,14 @@ class Partida:
             ui.reloj.tick(FPS)
             for evento in pygame.event.get():
                 self._manejar_evento(evento)
+            self._sincronizar_audio_estado()
             if self.estado in ("MENU", "NIVEL_COMPLETADO", "VICTORIA", "DERROTA"):
                 self._dibujar_estado()
                 continue
             if not self._actualizar():
+                self._sincronizar_audio_estado()
                 continue
+            self._sincronizar_audio_estado()
             self._dibujar()
 
 

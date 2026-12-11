@@ -1,10 +1,17 @@
+import os
 import pygame
+from PIL import Image, ImageSequence
 
 from assets_loader import assets_loader
 from config import (
     ALTO, ANCHO, COLOR_AMBAR, COLOR_CAMARA_ON, COLOR_PAPEL, COLOR_ROJO,
     COLOR_RUMOR, COLOR_TINTA, COLOR_VERDE, FPS, MAX_FALTAS,
 )
+
+ASSETS_DIR = os.path.join(os.path.dirname(__file__), "assets")
+AUDIO_DIR = os.path.join(ASSETS_DIR, "audio")
+_GIF_CACHE = {}
+_inicio_gif_ms = 0
 
 pantalla = None
 reloj = None
@@ -20,6 +27,11 @@ def inicializar_ui():
     global pantalla, reloj, f_titulo, f_sub, f_ui, f_peq
     global f_piso, f_etiqueta_puerta
     pygame.init()
+    try:
+        if not pygame.mixer.get_init():
+            pygame.mixer.init()
+    except pygame.error:
+        pass
     pantalla = pygame.display.set_mode((ANCHO, ALTO))
     pygame.display.set_caption("¿Era Impreso?! — 3 Pisos (Sigilo)")
     reloj = pygame.time.Clock()
@@ -39,6 +51,40 @@ def _blit_etiqueta_con_fondo(surf, texto, centro, color_tinta):
     surf.blit(fondo, placa)
     pygame.draw.rect(surf, (*color_tinta, 150), placa, 1)
     surf.blit(texto, texto.get_rect(center=placa.center))
+
+
+def reiniciar_reloj_gif():
+    global _inicio_gif_ms
+    _inicio_gif_ms = pygame.time.get_ticks()
+
+
+def precargar_gif(nombre_archivo):
+    _cargar_gif(nombre_archivo, ANCHO - 72, ALTO - 72)
+
+
+def reproducir_audio_estado(nombre_archivo, loop=True, volumen=0.65):
+    reiniciar_reloj_gif()
+    if not pygame.mixer.get_init():
+        return
+    ruta = os.path.join(AUDIO_DIR, nombre_archivo)
+    if not os.path.exists(ruta):
+        return
+    try:
+        pygame.mixer.music.load(ruta)
+        pygame.mixer.music.set_volume(volumen)
+        pygame.mixer.music.play(-1 if loop else 0)
+        reiniciar_reloj_gif()
+    except pygame.error:
+        pass
+
+
+def detener_audio_estado():
+    if not pygame.mixer.get_init():
+        return
+    try:
+        pygame.mixer.music.stop()
+    except pygame.error:
+        pass
 
 
 def dibujar_escenario(surf, contexto):
@@ -469,16 +515,117 @@ def dibujar_hud(surf, jugador, tiempo, esperando_trio_count, apagon_timer, nivel
     surf.blit(f_sub.render(f"{int(tiempo)}s", True, COLOR_TINTA), (ANCHO - 60, 15))
 
 
-def pantalla_mensaje(titulo, subtitulo, color, lineas):
+def _cargar_gif(nombre_archivo, max_ancho=888, max_alto=568):
+    clave = (nombre_archivo, max_ancho, max_alto)
+    if clave in _GIF_CACHE:
+        return _GIF_CACHE[clave]
+
+    ruta = os.path.join(ASSETS_DIR, nombre_archivo)
+    if not os.path.exists(ruta):
+        _GIF_CACHE[clave] = None
+        return None
+
+    imagen = Image.open(ruta)
+    frames = []
+    duracion_total = 0
+    tiene_display = pygame.display.get_surface() is not None
+    velo = pygame.Surface((max_ancho, max_alto), pygame.SRCALPHA)
+    velo.fill((12, 16, 26, 125))
+
+    for frame in ImageSequence.Iterator(imagen):
+        duracion = max(30, int(frame.info.get("duration", 80) or 80))
+        rgb = frame.convert("RGB")
+        orig_w, orig_h = rgb.size
+
+        lienzo = pygame.Surface((max_ancho, max_alto))
+
+        escala_fondo = max(max_ancho / orig_w, max_alto / orig_h)
+        bg_w = max(1, int(round(orig_w * escala_fondo)))
+        bg_h = max(1, int(round(orig_h * escala_fondo)))
+        bg_rgb = rgb.resize((bg_w, bg_h), Image.Resampling.BILINEAR)
+        crop_x = (bg_w - max_ancho) // 2
+        crop_y = (bg_h - max_alto) // 2
+        bg_rgb = bg_rgb.crop((crop_x, crop_y, crop_x + max_ancho, crop_y + max_alto))
+        bg_surf = pygame.image.frombuffer(bg_rgb.tobytes(), bg_rgb.size, "RGB")
+        lienzo.blit(bg_surf, (0, 0))
+        lienzo.blit(velo, (0, 0))
+
+        escala_fg = min(max_ancho / orig_w, max_alto / orig_h)
+        fg_w = max(1, int(round(orig_w * escala_fg)))
+        fg_h = max(1, int(round(orig_h * escala_fg)))
+        fg_rgb = rgb.resize((fg_w, fg_h), Image.Resampling.BILINEAR)
+        fg_surf = pygame.image.frombuffer(fg_rgb.tobytes(), fg_rgb.size, "RGB")
+        lienzo.blit(fg_surf, ((max_ancho - fg_w) // 2, (max_alto - fg_h) // 2))
+
+        if tiene_display:
+            lienzo = lienzo.convert()
+        frames.append((lienzo, duracion))
+        duracion_total += duracion
+
+    datos = (frames, max(1, duracion_total)) if frames else None
+    _GIF_CACHE[clave] = datos
+    return datos
+
+
+def _obtener_frame_gif(nombre_archivo, max_ancho=888, max_alto=568):
+    datos = _cargar_gif(nombre_archivo, max_ancho, max_alto)
+    if not datos:
+        return None
+    frames, duracion_total = datos
+    pos_audio = -1
+    if pygame.mixer.get_init() and pygame.mixer.music.get_busy():
+        pos_audio = pygame.mixer.music.get_pos()
+    transcurrido = pos_audio if pos_audio >= 0 else max(0, pygame.time.get_ticks() - _inicio_gif_ms)
+    t_actual = transcurrido % duracion_total
+    acumulado = 0
+    for surf, duracion in frames:
+        acumulado += duracion
+        if t_actual < acumulado:
+            return surf
+    return frames[-1][0]
+
+
+def pantalla_mensaje(titulo, subtitulo, color, lineas, gif_nombre=None):
     pantalla.fill(COLOR_PAPEL)
-    pygame.draw.rect(pantalla, COLOR_TINTA, (30, 30, ANCHO - 60, ALTO - 60), 3)
+    marco_ext = pygame.Rect(30, 30, ANCHO - 60, ALTO - 60)
     t1 = f_titulo.render(titulo, True, color)
     t2 = f_sub.render(subtitulo, True, COLOR_TINTA)
-    pantalla.blit(t1, (ANCHO // 2 - t1.get_width() // 2, 75))
-    pantalla.blit(t2, (ANCHO // 2 - t2.get_width() // 2, 130))
-    y = 190
-    for linea in lineas:
-        t = f_ui.render(linea, True, COLOR_TINTA)
-        pantalla.blit(t, (ANCHO // 2 - t.get_width() // 2, y))
-        y += 30
+
+    frame_gif = _obtener_frame_gif(gif_nombre, marco_ext.width - 12, marco_ext.height - 12) if gif_nombre else None
+    if frame_gif is not None:
+        area_gif = pygame.Rect(marco_ext.x + 6, marco_ext.y + 6, frame_gif.get_width(), frame_gif.get_height())
+        pantalla.blit(frame_gif, area_gif.topleft)
+        pygame.draw.rect(pantalla, COLOR_TINTA, marco_ext, 4)
+
+        # Banda superior semitransparente para título y subtítulo
+        banda_sup = pygame.Surface((ANCHO - 120, 88), pygame.SRCALPHA)
+        pygame.draw.rect(banda_sup, (248, 246, 238, 225), banda_sup.get_rect(), border_radius=12)
+        pygame.draw.rect(banda_sup, color, banda_sup.get_rect(), 3, border_radius=12)
+        pantalla.blit(banda_sup, (60, 44))
+        pantalla.blit(t1, (ANCHO // 2 - t1.get_width() // 2, 50))
+        pantalla.blit(t2, (ANCHO // 2 - t2.get_width() // 2, 96))
+
+        # Banda inferior semitransparente para resumen y controles
+        lineas_visibles = [linea for linea in lineas if linea]
+        alto_inf = max(56, len(lineas_visibles) * 26 + 22)
+        y_inf = ALTO - 44 - alto_inf
+        banda_inf = pygame.Surface((ANCHO - 120, alto_inf), pygame.SRCALPHA)
+        pygame.draw.rect(banda_inf, (248, 246, 238, 225), banda_inf.get_rect(), border_radius=12)
+        pygame.draw.rect(banda_inf, COLOR_TINTA, banda_inf.get_rect(), 3, border_radius=12)
+        pantalla.blit(banda_inf, (60, y_inf))
+
+        y = y_inf + 14
+        for linea in lineas_visibles:
+            t = f_ui.render(linea, True, COLOR_TINTA)
+            pantalla.blit(t, (ANCHO // 2 - t.get_width() // 2, y))
+            y += 26
+    else:
+        pygame.draw.rect(pantalla, COLOR_TINTA, marco_ext, 3)
+        pantalla.blit(t1, (ANCHO // 2 - t1.get_width() // 2, 75))
+        pantalla.blit(t2, (ANCHO // 2 - t2.get_width() // 2, 130))
+        y = 190
+        for linea in lineas:
+            t = f_ui.render(linea, True, COLOR_TINTA)
+            pantalla.blit(t, (ANCHO // 2 - t.get_width() // 2, y))
+            y += 30
     pygame.display.flip()
