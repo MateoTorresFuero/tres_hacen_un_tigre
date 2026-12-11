@@ -156,8 +156,6 @@ class ProfesorActividad(ProfesorBase):
             accesorio_mano="portapapeles",
             rostro_frontal=True,
         )
-        t = ui.f_peq.render("PROFE ACT.", True, COLOR_PROFE_ACT)
-        surf.blit(t, (self.x - t.get_width() // 2, self.y - 84))
 
     def dibujar_minijuego(self, surf):
         ancho_panel, alto_panel = 600, 205

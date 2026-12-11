@@ -137,12 +137,10 @@ class ProfesorPatrulla(ProfesorBase):
             expresion="alerta" if self.en_alerta else "normal",
             accesorio_mano="carpeta",
         )
-        t = ui.f_peq.render("PROFE", True, COLOR_PROFE)
-        surf.blit(t, (self.x - t.get_width() // 2, self.y - 84))
         if apagon_activo:
             t_ap = ui.f_peq.render("?!", True, (255, 220, 80))
-            surf.blit(t_ap, (self.x - t_ap.get_width() // 2, self.y - 102))
+            surf.blit(t_ap, (self.x - t_ap.get_width() // 2, self.y - 88))
         elif self.en_alerta:
-            pygame.draw.circle(surf, COLOR_AMBAR, (int(self.x), int(self.y) - 96), 11)
+            pygame.draw.circle(surf, COLOR_AMBAR, (int(self.x), int(self.y) - 82), 11)
             t_al = ui.f_peq.render("!", True, (255, 255, 255))
-            surf.blit(t_al, (self.x - t_al.get_width() // 2, self.y - 104))
+            surf.blit(t_al, (self.x - t_al.get_width() // 2, self.y - 90))

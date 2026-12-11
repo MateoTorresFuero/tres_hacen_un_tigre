@@ -219,27 +219,26 @@ class ProfesorHistoria(ProfesorBase):
             surf,
             self.x,
             self.y,
-            escala=1.08,
+            escala=0.98,
             direccion=self.direccion,
             fase_paso=0.0 if (contexto["apagon_activo"] or self.timer_charla > 0) else self.fase_paso,
-            piel=(232, 192, 158),
-            color_pelo=(158, 146, 134),
-            estilo_pelo="despeinado",
-            color_camisa=COLOR_HISTORIA,
-            color_camisa_sec=(235, 224, 198),
+            piel=(222, 178, 146),
+            color_pelo=(26, 26, 28),
+            estilo_pelo="copete_alto",
+            color_camisa=(34, 36, 42),
+            color_camisa_sec=(162, 172, 182),
             tipo_torso="saco",
-            color_pantalon=(72, 58, 46),
-            lentes="redondos",
-            vello_facial="barba",
+            color_pantalon=(32, 34, 40),
+            color_corbata=(102, 46, 54),
             expresion="hablando" if self.timer_charla > 0 else "normal",
             accesorio_mano="libro",
+            rostro_frontal=True,
+            factor_ancho=0.86,
         )
-        etiqueta = ui.f_peq.render("PROFE HISTORIA", True, COLOR_HISTORIA)
-        surf.blit(etiqueta, (self.x - etiqueta.get_width() // 2, self.y - 84))
 
         if contexto["apagon_activo"]:
             texto = ui.f_peq.render("?!", True, (255, 220, 80))
-            surf.blit(texto, (self.x - texto.get_width() // 2, self.y - 102))
+            surf.blit(texto, (self.x - texto.get_width() // 2, self.y - 84))
         elif self.timer_charla > 0:
             lineas = self._envolver_texto(self.frase_actual, 510)
             restantes = f"{self.timer_charla / 60:.1f}s  [ESPACIO] Asentir rápido"

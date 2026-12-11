@@ -499,20 +499,33 @@ def dibujar_escenario(surf, contexto):
 def dibujar_hud(surf, jugador, tiempo, esperando_trio_count, apagon_timer, nivel_actual, total_niveles, meta_dinero):
     pygame.draw.rect(surf, (235, 230, 215), (0, 0, ANCHO, 55))
     pygame.draw.line(surf, COLOR_TINTA, (0, 55), (ANCHO, 55), 3)
-    surf.blit(f_ui.render(f"Puntos: {jugador.dinero} / {meta_dinero} Pts", True, COLOR_VERDE), (15, 17))
-    surf.blit(f_ui.render(f"Nivel {nivel_actual}/{total_niveles}", True, COLOR_TINTA), (175, 17))
-    surf.blit(f_ui.render(f"Rumor: {esperando_trio_count}/3", True, COLOR_RUMOR), (265, 17))
-    surf.blit(f_peq.render("Alarmas:", True, COLOR_TINTA), (365, 20))
+
+    # Esquina izquierda: Nivel
+    surf.blit(f_ui.render(f"Nivel {nivel_actual}/{total_niveles}", True, COLOR_TINTA), (20, 17))
+
+    # Lado izquierdo (subcentrado): Rumor
+    t_rumor = f_ui.render(f"Rumor: {esperando_trio_count}/3", True, COLOR_RUMOR)
+    surf.blit(t_rumor, t_rumor.get_rect(center=(ANCHO // 4 + 15, 27)))
+
+    # Centro: Contador de tiempo
+    t_tiempo = f_sub.render(f"{int(tiempo)}s", True, COLOR_TINTA)
+    surf.blit(t_tiempo, t_tiempo.get_rect(center=(ANCHO // 2, 27)))
+
+    if apagon_timer > 0:
+        t_ap = f_peq.render(f"APAGÓN {apagon_timer // FPS + 1}s", True, COLOR_AMBAR)
+        surf.blit(t_ap, t_ap.get_rect(center=(ANCHO // 2 + 78, 27)))
+
+    # Lado derecho (subcentrado): Puntos
+    t_pts = f_ui.render(f"{jugador.dinero} / {meta_dinero} Pts", True, COLOR_VERDE)
+    surf.blit(t_pts, t_pts.get_rect(center=(ANCHO * 3 // 4 - 10, 27)))
+
+    # Esquina derecha: Símbolos de alarma
     for i in range(MAX_FALTAS):
-        fx, fy = 435 + i * 28, 27
+        fx, fy = ANCHO - 92 + i * 30, 27
         color_foco = COLOR_ROJO if i < jugador.faltas else (175, 170, 165)
         pygame.draw.circle(surf, color_foco, (fx, fy), 10)
+        pygame.draw.circle(surf, (255, 255, 255), (fx - 3, fy - 3), 2)
         pygame.draw.circle(surf, COLOR_TINTA, (fx, fy), 10, 2)
-    if apagon_timer > 0:
-        surf.blit(f_ui.render(f"APAGÓN: {apagon_timer // FPS + 1}s", True, COLOR_AMBAR), (525, 17))
-    else:
-        surf.blit(f_peq.render("A/D mover | W/S escaleras | ESPACIO rumor | E usar", True, COLOR_TINTA), (525, 20))
-    surf.blit(f_sub.render(f"{int(tiempo)}s", True, COLOR_TINTA), (ANCHO - 60, 15))
 
 
 def _cargar_gif(nombre_archivo, max_ancho=888, max_alto=568):

@@ -32,6 +32,8 @@ def dibujar_personaje(
     accesorio_mano=None,
     brillo_rumor=False,
     rostro_frontal=False,
+    factor_ancho=1.0,
+    color_corbata=None,
 ):
     cx = int(round(x))
     cy = int(round(y))
@@ -41,7 +43,7 @@ def dibujar_personaje(
     paso = _oscilar(fase_paso, 5.0 * escala) if fase_paso != 0 else 0.0
     rebote = abs(_oscilar(fase_paso, 1.8 * escala)) if fase_paso != 0 else 0.0
 
-    ancho_torso = int(round(22 * escala))
+    ancho_torso = int(round(22 * escala * factor_ancho))
     alto_torso = int(round(24 * escala))
     alto_piernas = int(round(16 * escala))
     radio_cabeza = int(round(11 * escala))
@@ -51,7 +53,7 @@ def dibujar_personaje(
     y_cabeza = y_hombro - radio_cabeza + int(round(1 * escala))
 
     # Sombra en el suelo
-    ancho_sombra = int(round(26 * escala))
+    ancho_sombra = int(round(26 * escala * factor_ancho))
     pygame.draw.ellipse(
         surf,
         (170, 166, 154),
@@ -68,9 +70,11 @@ def dibujar_personaje(
         surf.blit(s_brillo, (cx - s_brillo.get_width() // 2, y_cabeza - radio_cabeza - 6))
 
     # Piernas y zapatos (pierna trasera primero)
-    ancho_pierna = max(5, int(round(7 * escala)))
+    extra_anchura = max(0.0, factor_ancho - 1.0)
+    ancho_pierna = max(5, int(round(7 * escala * (1.0 + extra_anchura * 0.45))))
+    sep_pierna = int(round(4 * escala * (1.0 + extra_anchura * 0.85)))
     for signo, factor in ((-1, -1), (1, 1)):
-        px = cx + signo * int(round(4 * escala)) + int(round(paso * factor * 0.65))
+        px = cx + signo * sep_pierna + int(round(paso * factor * 0.65))
         py_pie = cy - (int(round(max(0.0, -paso * factor) * 0.35)))
         rect_pierna = pygame.Rect(px - ancho_pierna // 2, y_cadera - 2, ancho_pierna, py_pie - y_cadera)
         pygame.draw.rect(surf, color_pantalon, rect_pierna, border_radius=2)
@@ -138,25 +142,36 @@ def dibujar_personaje(
 
     # Torso / Ropa
     extra_largo = int(round(4 * escala)) if tipo_torso == "polo_largo" else 0
+    radio_torso = 9 if factor_ancho > 1.15 else 5
     rect_torso = pygame.Rect(cx - ancho_torso // 2, y_hombro, ancho_torso, alto_torso + extra_largo)
-    pygame.draw.rect(surf, color_camisa, rect_torso, border_radius=5)
+    pygame.draw.rect(surf, color_camisa, rect_torso, border_radius=radio_torso)
 
     sec = color_camisa_sec or (245, 245, 248)
     if tipo_torso == "saco":
         # Camisa interior en V + corbata/corbatín
-        tri = [
-            (cx - int(round(5 * escala)), y_hombro + 1),
-            (cx + int(round(5 * escala)), y_hombro + 1),
-            (cx + dir_x * int(round(2 * escala)), y_hombro + int(round(15 * escala))),
-        ]
+        corbata_col = color_corbata or ((180, 45, 55) if color_camisa != (139, 90, 43) else (155, 50, 40))
+        if rostro_frontal:
+            tri = [
+                (cx - int(round(6 * escala)), y_hombro + 1),
+                (cx + int(round(6 * escala)), y_hombro + 1),
+                (cx, y_hombro + int(round(16 * escala))),
+            ]
+            x_corbata, x_punta = cx, cx
+        else:
+            tri = [
+                (cx - int(round(5 * escala)), y_hombro + 1),
+                (cx + int(round(5 * escala)), y_hombro + 1),
+                (cx + dir_x * int(round(2 * escala)), y_hombro + int(round(15 * escala))),
+            ]
+            x_corbata = cx + dir_x * int(round(1 * escala))
+            x_punta = cx + dir_x * int(round(2 * escala))
         pygame.draw.polygon(surf, sec, tri)
         pygame.draw.polygon(surf, COLOR_TINTA, tri, 1)
-        corbata_col = (180, 45, 55) if color_camisa != (139, 90, 43) else (155, 50, 40)
         pygame.draw.line(
             surf,
             corbata_col,
-            (cx + dir_x * int(round(1 * escala)), y_hombro + 3),
-            (cx + dir_x * int(round(2 * escala)), y_hombro + int(round(13 * escala))),
+            (x_corbata, y_hombro + 3),
+            (x_punta, y_hombro + int(round(13 * escala))),
             max(2, int(round(3 * escala))),
         )
     elif tipo_torso == "polera":
@@ -190,23 +205,25 @@ def dibujar_personaje(
             1,
         )
     elif tipo_torso == "chaqueta":
-        # Chaqueta estilo entrenador (cuello alto blanco + cinturón blanco)
+        # Chaqueta estilo entrenador (cuello alto blanco + cinturón blanco sin salirse de bordes redondeados)
+        margen_x = 4 if factor_ancho > 1.15 else 2
         pygame.draw.rect(
             surf,
             sec,
-            (rect_torso.x + 1, y_hombro, rect_torso.width - 2, int(round(4 * escala))),
+            (rect_torso.x + margen_x, y_hombro + 1, rect_torso.width - 2 * margen_x, int(round(4 * escala))),
             border_radius=2,
         )
         pygame.draw.rect(
             surf,
             sec,
-            (rect_torso.x + 1, y_cadera - int(round(6 * escala)), rect_torso.width - 2, int(round(5 * escala))),
+            (rect_torso.x + 2, y_cadera - int(round(7 * escala)), rect_torso.width - 4, int(round(4 * escala))),
+            border_radius=2,
         )
         pygame.draw.line(
             surf,
             sec,
             (cx + dir_x * int(round(2 * escala)), y_hombro + 3),
-            (cx + dir_x * int(round(2 * escala)), y_cadera - 2),
+            (cx + dir_x * int(round(2 * escala)), y_cadera - 4),
             2,
         )
     elif tipo_torso == "polo_largo":
@@ -238,7 +255,7 @@ def dibujar_personaje(
         pygame.draw.line(surf, COLOR_TINTA, (px_polo, y_hombro + 1), (px_polo, y_cadera - 1), 1)
         pygame.draw.line(surf, COLOR_TINTA, (px_polo + ancho_polo, y_hombro + 1), (px_polo + ancho_polo, y_cadera - 1), 1)
 
-    pygame.draw.rect(surf, COLOR_TINTA, rect_torso, 2, border_radius=5)
+    pygame.draw.rect(surf, COLOR_TINTA, rect_torso, 2, border_radius=radio_torso)
 
     # Brazo delantero + accesorio en mano
     desp_b = int(round(paso * 0.65))
@@ -261,9 +278,31 @@ def dibujar_personaje(
     if accesorio_mano is not None:
         _dibujar_accesorio(surf, mano_pos, dir_x, escala, accesorio_mano)
 
-    # Cabeza
-    pygame.draw.circle(surf, piel, (cx, y_cabeza), radio_cabeza)
-    pygame.draw.circle(surf, COLOR_TINTA, (cx, y_cabeza), radio_cabeza, 2)
+    # Cabeza (más ancha si factor_ancho > 1.15, o más delgada/ovalada si factor_ancho < 0.95)
+    if factor_ancho > 1.15:
+        extra_c = int(round((3 if factor_ancho >= 1.5 else 2) * escala))
+        rect_cabeza = pygame.Rect(
+            cx - radio_cabeza - extra_c,
+            y_cabeza - radio_cabeza,
+            (radio_cabeza + extra_c) * 2,
+            radio_cabeza * 2,
+        )
+        pygame.draw.ellipse(surf, piel, rect_cabeza)
+        pygame.draw.ellipse(surf, COLOR_TINTA, rect_cabeza, 2)
+    elif factor_ancho < 0.95:
+        ajuste_x = int(round(2 * escala))
+        ajuste_y = int(round(1 * escala))
+        rect_cabeza = pygame.Rect(
+            cx - (radio_cabeza - ajuste_x),
+            y_cabeza - (radio_cabeza + ajuste_y),
+            (radio_cabeza - ajuste_x) * 2,
+            (radio_cabeza + ajuste_y) * 2,
+        )
+        pygame.draw.ellipse(surf, piel, rect_cabeza)
+        pygame.draw.ellipse(surf, COLOR_TINTA, rect_cabeza, 2)
+    else:
+        pygame.draw.circle(surf, piel, (cx, y_cabeza), radio_cabeza)
+        pygame.draw.circle(surf, COLOR_TINTA, (cx, y_cabeza), radio_cabeza, 2)
 
     # Ojos mirando hacia dir_x (o centrados en rostro_frontal)
     ojo_y = y_cabeza - int(round(1 * escala))
@@ -335,7 +374,7 @@ def dibujar_personaje(
         pygame.draw.line(surf, col_marco, (ojo_x1 + 2, ojo_y - 1), (ojo_x2 - 2, ojo_y - 1), 1)
 
     # Cabello
-    _dibujar_cabello(surf, cx, y_cabeza, radio_cabeza, dir_x, color_pelo, estilo_pelo, escala, rostro_frontal)
+    _dibujar_cabello(surf, cx, y_cabeza, radio_cabeza, dir_x, color_pelo, estilo_pelo, escala, rostro_frontal, factor_ancho)
 
     # Gorra encima del cabello
     if gorra is not None:
@@ -370,7 +409,7 @@ def dibujar_personaje(
         pygame.draw.rect(surf, COLOR_TINTA, vis, 1, border_radius=2)
 
 
-def _dibujar_cabello(surf, cx, cy, r, dir_x, color, estilo, escala, rostro_frontal=False):
+def _dibujar_cabello(surf, cx, cy, r, dir_x, color, estilo, escala, rostro_frontal=False, factor_ancho=1.0):
     if estilo == "calvo_lados":
         # Cabello canoso solo a los costados/nuca
         pygame.draw.circle(surf, color, (cx - dir_x * (r - 2), cy - 2), max(3, int(round(4 * escala))))
@@ -473,6 +512,25 @@ def _dibujar_cabello(surf, cx, cy, r, dir_x, color, estilo, escala, rostro_front
             (cx + r - 2, cy - r - 1),
             (cx + r, cy - 3),
             (cx, cy - 5),
+        ]
+        pygame.draw.polygon(surf, color, pts)
+        pygame.draw.polygon(surf, COLOR_TINTA, pts, 1)
+    elif estilo == "copete_alto":
+        # Cabello oscuro tupido y alto adaptado al ancho facial
+        rx = r - int(round(2 * escala)) if factor_ancho < 0.95 else r
+        pts = [
+            (cx - rx, cy - 1),
+            (cx - rx - 1, cy - r + 1),
+            (cx - rx + 2, cy - r - 5),
+            (cx, cy - r - 6),
+            (cx + rx - 2, cy - r - 5),
+            (cx + rx + 1, cy - r + 1),
+            (cx + rx, cy - 1),
+            (cx + rx - 2, cy - 5),
+            (cx + 3, cy - 6),
+            (cx - 2, cy - 4),
+            (cx - 5, cy - 6),
+            (cx - rx + 2, cy - 4),
         ]
         pygame.draw.polygon(surf, color, pts)
         pygame.draw.polygon(surf, COLOR_TINTA, pts, 1)

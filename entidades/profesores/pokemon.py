@@ -299,16 +299,15 @@ class ProfesorPokemon(ProfesorBase):
             gorra=(COLOR_POKEMON, COLOR_BLANCO),
             expresion="alerta" if self.estado == "PERSECUCION" else "normal",
             accesorio_mano="pokeball",
+            factor_ancho=1.58,
         )
-        etiqueta = ui.f_peq.render("PROFE POKÉMON", True, COLOR_POKEMON)
-        surf.blit(etiqueta, (self.x - etiqueta.get_width() // 2, self.y - 84))
 
         if contexto["apagon_activo"]:
             confusion = ui.f_peq.render("?!", True, (255, 220, 80))
-            surf.blit(confusion, (self.x - confusion.get_width() // 2, self.y - 102))
+            surf.blit(confusion, (self.x - confusion.get_width() // 2, self.y - 88))
         elif self.estado == "PERSECUCION":
             alerta = ui.f_peq.render("!", True, (255, 45, 45))
-            surf.blit(alerta, (self.x - alerta.get_width() // 2, self.y - 102))
+            surf.blit(alerta, (self.x - alerta.get_width() // 2, self.y - 88))
 
     def dibujar_minijuego(self, surf):
         ancho_panel, alto_panel = 760, 230

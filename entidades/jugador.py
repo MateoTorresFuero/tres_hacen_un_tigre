@@ -1,3 +1,4 @@
+import math
 import pygame
 
 import ui
@@ -131,8 +132,21 @@ class Jugador:
             expresion=expresion,
             accesorio_mano="folleto" if self.timer_hablando > 0 else None,
         )
-        t = ui.f_peq.render("TÚ", True, COLOR_JUGADOR)
-        surf.blit(t, (self.x - t.get_width() // 2, self.y - 76))
+        # Flecha flotante sobre el jugador para identificarlo claramente
+        osc = math.sin(pygame.time.get_ticks() * 0.008) * 2.5
+        fx = int(self.x)
+        fy_punta = int(self.y - 69 + osc)
+        flecha = [
+            (fx, fy_punta),
+            (fx - 7, fy_punta - 9),
+            (fx - 3, fy_punta - 9),
+            (fx - 3, fy_punta - 15),
+            (fx + 3, fy_punta - 15),
+            (fx + 3, fy_punta - 9),
+            (fx + 7, fy_punta - 9),
+        ]
+        pygame.draw.polygon(surf, (45, 140, 235), flecha)
+        pygame.draw.polygon(surf, COLOR_TINTA, flecha, 2)
 
         if self.timer_hablando > 0:
             t_msg = ui.f_peq.render(
@@ -140,23 +154,23 @@ class Jugador:
             )
             ancho_caja = t_msg.get_width() + 14
             cx = max(25 + ancho_caja // 2, min(ANCHO - 25 - ancho_caja // 2, int(self.x)))
-            cy = int(self.y) - 92
+            cy = int(self.y) - 110
             pygame.draw.rect(surf, (255, 255, 255), (cx - ancho_caja // 2, cy, ancho_caja, 24), border_radius=5)
             pygame.draw.rect(surf, COLOR_JUGADOR, (cx - ancho_caja // 2, cy, ancho_caja, 24), 2, border_radius=5)
             surf.blit(t_msg, (cx - t_msg.get_width() // 2, cy + 4))
         elif self.timer_abriendo > 0:
             timer_total = self.escenario.puerta_bloqueada.get("timer_abrir", 90)
             progreso = (timer_total - self.timer_abriendo) / timer_total
-            bx, by = int(self.x) - 25, int(self.y) - 78
+            bx, by = int(self.x) - 25, int(self.y) - 96
             pygame.draw.rect(surf, (255, 255, 255), (bx, by, 50, 10))
             pygame.draw.rect(surf, COLOR_AMBAR, (bx, by, int(50 * progreso), 10))
             pygame.draw.rect(surf, COLOR_TINTA, (bx, by, 50, 10), 1)
         elif self.timer_actividad > 0:
             t_ret = ui.f_peq.render("Retenido...", True, COLOR_PROFE_ACT)
-            surf.blit(t_ret, (int(self.x) - t_ret.get_width() // 2, int(self.y) - 78))
+            surf.blit(t_ret, (int(self.x) - t_ret.get_width() // 2, int(self.y) - 96))
 
         if self.timer_mod_velocidad > 0:
             indicador = "VEL +" if self.factor_velocidad > 1 else "SLOW"
             color = COLOR_VERDE if self.factor_velocidad > 1 else COLOR_AMBAR
             t_vel = ui.f_peq.render(indicador, True, color)
-            surf.blit(t_vel, (int(self.x) - t_vel.get_width() // 2, int(self.y) - 78))
+            surf.blit(t_vel, (int(self.x) - t_vel.get_width() // 2, int(self.y) - 96))
