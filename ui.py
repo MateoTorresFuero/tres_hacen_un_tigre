@@ -1,5 +1,6 @@
 import os
 import re
+import sys
 import pygame
 from PIL import Image, ImageSequence
 
@@ -9,7 +10,8 @@ from config import (
     COLOR_RUMOR, COLOR_TINTA, COLOR_VERDE, FPS, MAX_FALTAS,
 )
 
-ASSETS_DIR = os.path.join(os.path.dirname(__file__), "assets")
+BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+ASSETS_DIR = os.path.join(BASE_DIR, "assets")
 AUDIO_DIR = os.path.join(ASSETS_DIR, "audio")
 _GIF_CACHE = {}
 _inicio_gif_ms = 0

@@ -1,4 +1,5 @@
 import os
+import sys
 
 import pygame
 
@@ -27,11 +28,8 @@ class GestorSonidos:
         except (pygame.error, OSError):
             return
 
-        directorio = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)),
-            "assets",
-            "sonidos",
-        )
+        base_dir = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        directorio = os.path.join(base_dir, "assets", "sonidos")
         for nombre, volumen in self.VOLUMENES.items():
             ruta = os.path.join(directorio, f"{nombre}.wav")
             if not os.path.isfile(ruta):

@@ -1,4 +1,5 @@
 import os
+import sys
 
 import pygame
 
@@ -11,9 +12,8 @@ class AssetsLoader:
         self._source_cache = {}
         self._scaled_cache = {}
         self._failed_cache = set()
-        self._assets_dir = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), "assets", "escenario"
-        )
+        base_dir = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+        self._assets_dir = os.path.join(base_dir, "assets", "escenario")
 
     def load(self, filename, size=None):
         if size is not None:
